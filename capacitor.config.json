@@ -1,0 +1,13 @@
+{
+  "appId": "com.nexus1.mediaplayer",
+  "appName": "NEXUS #1",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#09090b"
+  }
+}

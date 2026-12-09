@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS #1",
+  "description": "Lightweight OLED local audio player, universal MKV/x265/EAC3 video player, real-time file manager, and themed PDF reader.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
