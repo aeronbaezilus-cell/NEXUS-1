@@ -340,7 +340,7 @@ async function main() {
   const topHeaderBtnsOrig =
     '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
   const topHeaderBtnsPatch =
-    '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{lt&&lt()},"aria-label":`Rescan phone songs, tags, folders and names`,title:`Rescan Songs, Tags & Folders`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0 ${C||w?`animate-spin`:``}`,children:[(0,$.jsx)(`path`,{d:`M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8`}),(0,$.jsx)(`path`,{d:`M21 3v5h-5`})]}),(0,$.jsx)(`span`,{className:`hidden sm:inline`,children:C||w?`Scanning`:`Rescan`})]}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openSection&&window.__NEXUS_HUB__.openSection(`ai`)},"aria-label":`AI Player Analyst`,title:`AI Player Analyst`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsx)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:1.9,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:(0,$.jsx)(`path`,{d:`M12 3l1.9 5.2L19 10l-5.1 1.8L12 17l-1.9-5.2L5 10l5.1-1.8L12 3z`})}),(0,$.jsx)(`span`,{children:`AI`})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
+    '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{lt&&lt()},"aria-label":`Rescan phone songs, tags, folders and names`,title:`Rescan Songs, Tags & Folders`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0 ${C||w?`animate-spin`:``}`,children:[(0,$.jsx)(`path`,{d:`M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8`}),(0,$.jsx)(`path`,{d:`M21 3v5h-5`})]}),(0,$.jsx)(`span`,{className:`hidden sm:inline`,children:C||w?`Scanning`:`Rescan`})]}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openSection&&window.__NEXUS_HUB__.openSection(`ai`)},"aria-label":`AI Player Analyst`,title:`AI Player Analyst`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsx)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:1.9,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:(0,$.jsx)(`path`,{d:`M12 3l1.9 5.2L19 10l-5.1 1.8L12 17l-1.9-5.2L5 10l5.1-1.8L12 3z`})}),(0,$.jsx)(`span`,{children:`AI`})]}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{alert(`PC Workflow & Keyboard Shortcuts:\\n• Space or K: Play / Pause\\n• Left / Right Arrow: Seek -/+ 5 seconds\\n• Up / Down Arrow: Volume Up / Down\\n• M: Mute / Unmute\\n• F: Fullscreen / Theater Mode\\n• P: Picture-in-Picture\\n• S: Search tracks\\n• B: Web Browser\\n• Drag & Drop: Drop any PDF, music, or video file anywhere to import instantly.`)},"aria-label":`PC Workflow`,title:`PC Desktop Workflow & Shortcuts`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsx)(`span`,{children:`PC Workflow`})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
   if (!html.includes(topHeaderBtnsOrig)) throw new Error('Missing topHeaderBtns hook point');
   html = html.replace(topHeaderBtnsOrig, topHeaderBtnsPatch);
 
@@ -374,11 +374,11 @@ async function main() {
   html = html.replace(ftOrig, ftPatch);
   html = html.split('/pwa-192x192.png').join('./batman-cover.jpg').split('/pwa-512x512.png').join('./batman-cover.jpg');
 
-  // 28. Wire uE VideoPlayer into full MediaNotification & MediaSession controls (Heart, Prev, Play/Pause, Next, Seek, Stop X without closing VideoPlayer UI)
+  // 28. Wire uE VideoPlayer into full MediaNotification & MediaSession controls (Heart, Prev, Play/Pause, Next, Seek, Stop X without closing VideoPlayer UI) + natural screen-off sleep
   const ueLifeOrig =
     '(0,L.useEffect)(()=>{if(e)return()=>{E9({keepScreenOn:!1,preferHighRes:!0})}},[e]),';
   const ueLifePatch =
-    '(0,L.useEffect)(()=>{if(e)return()=>{E9({keepScreenOn:!1,preferHighRes:!0}),zT()}},[e]),(0,L.useEffect)(()=>{if(!e){window.__NEXUS_CLOSE_VIDEO__=null;return}window.__NEXUS_CLOSE_VIDEO__=()=>{i&&i()};let vn=e.name.replace(/\\.[^.]+$/,``),v=l.current,dur=D>0?D:(v&&Number.isFinite(v.duration)&&v.duration)||e.durationSec||0,pos=(v&&v.currentTime)||0,fav=!!(window.__NEXUS_HUB__&&window.__NEXUS_HUB__.isVideoFavorite&&window.__NEXUS_HUB__.isVideoFavorite(e.id)),push=()=>{let cv=l.current,nf=!!(window.__NEXUS_HUB__&&window.__NEXUS_HUB__.isVideoFavorite&&window.__NEXUS_HUB__.isVideoFavorite(e.id));FT({title:vn,artist:`NEXUS #1 Video`,album:`Saved Videos`,isPlaying:cv?!cv.paused:C,isFavorite:nf,durationSec:D>0?D:(cv&&Number.isFinite(cv.duration)&&cv.duration)||e.durationSec||0,positionSec:(cv&&cv.currentTime)||0,playbackRate:P||1,artworkDataUrl:MT(),isVideo:!0})};FT({title:vn,artist:`NEXUS #1 Video`,album:`Saved Videos`,isPlaying:C,isFavorite:fav,durationSec:dur,positionSec:pos,playbackRate:P||1,artworkDataUrl:MT(),isVideo:!0});let onPlay=()=>{l.current&&l.current.paused&&sn()},onPause=()=>{l.current&&!l.current.paused&&sn()},onSeekTo=s=>{if(l.current){l.current.currentTime=Math.max(0,s),E(l.current.currentTime),LT(D||(l.current&&l.current.duration)||0,l.current.currentTime,!l.current.paused,P||1)}},onFav=()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.toggleVideoFavorite&&(window.__NEXUS_HUB__.toggleVideoFavorite(e.id),push())},onStop=()=>{try{l.current&&(l.current.pause(),l.current.currentTime=0)}catch{}w(!1),E(0),zT()};if(`mediaSession`in navigator){let b=(a,fn)=>{try{navigator.mediaSession.setActionHandler(a,fn)}catch{}};b(`play`,onPlay),b(`pause`,onPause),b(`previoustrack`,un),b(`nexttrack`,dn),b(`stop`,onStop),b(`seekto`,d=>{typeof d.seekTime==`number`&&onSeekTo(d.seekTime)}),b(`seekbackward`,d=>onSeekTo(((l.current&&l.current.currentTime)||0)-(d.seekOffset||10))),b(`seekforward`,d=>onSeekTo(((l.current&&l.current.currentTime)||0)+(d.seekOffset||10)))}let unsub=WT({onPlay,onPause,onPrev:un,onNext:dn,onFavorite:onFav,onSeekTo,onStop});return()=>{window.__NEXUS_CLOSE_VIDEO__=null,unsub()}},[e,C,D,P]),';
+    '(0,L.useEffect)(()=>{if(e)return()=>{E9({keepScreenOn:!1,preferHighRes:!0}),zT()}},[e]),(0,L.useEffect)(()=>{if(!e){window.__NEXUS_CLOSE_VIDEO__=null;return}window.__NEXUS_CLOSE_VIDEO__=()=>{i&&i()};let vn=e.name.replace(/\\.[^.]+$/,``),v=l.current,dur=D>0?D:(v&&Number.isFinite(v.duration)&&v.duration)||e.durationSec||0,pos=(v&&v.currentTime)||0,fav=!!(window.__NEXUS_HUB__&&window.__NEXUS_HUB__.isVideoFavorite&&window.__NEXUS_HUB__.isVideoFavorite(e.id)),push=()=>{let cv=l.current,nf=!!(window.__NEXUS_HUB__&&window.__NEXUS_HUB__.isVideoFavorite&&window.__NEXUS_HUB__.isVideoFavorite(e.id));FT({title:vn,artist:`NEXUS #1 Video`,album:`Saved Videos`,isPlaying:cv?!cv.paused:C,isFavorite:nf,durationSec:D>0?D:(cv&&Number.isFinite(cv.duration)&&cv.duration)||e.durationSec||0,positionSec:(cv&&cv.currentTime)||0,playbackRate:P||1,artworkDataUrl:MT(),isVideo:!0})};FT({title:vn,artist:`NEXUS #1 Video`,album:`Saved Videos`,isPlaying:C,isFavorite:fav,durationSec:dur,positionSec:pos,playbackRate:P||1,artworkDataUrl:MT(),isVideo:!0});let onPlay=()=>{l.current&&l.current.paused&&sn()},onPause=()=>{l.current&&!l.current.paused&&sn()},onSeekTo=s=>{if(l.current){l.current.currentTime=Math.max(0,s),E(l.current.currentTime),LT(D||(l.current&&l.current.duration)||0,l.current.currentTime,!l.current.paused,P||1)}},onFav=()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.toggleVideoFavorite&&(window.__NEXUS_HUB__.toggleVideoFavorite(e.id),push())},onStop=()=>{try{l.current&&(l.current.pause(),l.current.currentTime=0)}catch{}w(!1),E(0),zT()},onSleep=()=>{try{l.current&&!l.current.paused&&l.current.pause()}catch{}w(!1),E9({keepScreenOn:!1,preferHighRes:!0}),zT()};if(`mediaSession`in navigator){let b=(a,fn)=>{try{navigator.mediaSession.setActionHandler(a,fn)}catch{}};b(`play`,onPlay),b(`pause`,onPause),b(`previoustrack`,un),b(`nexttrack`,dn),b(`stop`,onStop),b(`seekto`,d=>{typeof d.seekTime==`number`&&onSeekTo(d.seekTime)}),b(`seekbackward`,d=>onSeekTo(((l.current&&l.current.currentTime)||0)-(d.seekOffset||10))),b(`seekforward`,d=>onSeekTo(((l.current&&l.current.currentTime)||0)+(d.seekOffset||10)))}let unsub=WT({onPlay,onPause,onPrev:un,onNext:dn,onFavorite:onFav,onSeekTo,onStop,onSystemSleep:onSleep}),__kb=window.__KURODECK_VIDEO_BRIDGE__,unSleep=__kb&&__kb.registerSystemSleepHandler?__kb.registerSystemSleepHandler(onSleep):null;return()=>{window.__NEXUS_CLOSE_VIDEO__=null,unsub(),unSleep&&unSleep()}},[e,C,D,P]),';
   if (!html.includes(ueLifeOrig)) throw new Error('Missing uE lifecycle MediaNotification hook point');
   html = html.replace(ueLifeOrig, ueLifePatch);
 
@@ -499,16 +499,16 @@ async function main() {
   if (!html.includes(geModalOrig)) throw new Error('Missing gE AudioSettings modal render hook');
   html = html.replace(geModalOrig, '');
 
-  // 36. Neutralize Audio engine interceptors (zero-volume block, mute auto-pause, fade, focus pause, and WebAudio createMediaElementSource rerouting)
+  // 36. Delete all Audio blockers (audio focus competition, 1s focus_pause, mute/zero-volume auto-pause, fades, gapless cutoff, WebAudio EQ) and default repeat to 'all' for indefinite playback
   const acDefaultsOrig =
     'AC={playbackSpeed:1,pitchSemitones:0,preservePitch:!0,audioFocusLevel:4,gaplessPlayback:!0,fadeInEnabled:!0,fadeInMs:4e3,fadeOutEnabled:!0,fadeOutMs:4e3,decoder:`system`,equalizerToUse:`builtin`,equalizer:kC,disallowPlayAtZeroVolume:!0,pauseWhenMuted:!0,resumeWhenUnmuted:!0}';
   const acDefaultsPatch =
-    'AC={playbackSpeed:1,pitchSemitones:0,preservePitch:!0,audioFocusLevel:4,gaplessPlayback:!0,fadeInEnabled:!1,fadeInMs:0,fadeOutEnabled:!1,fadeOutMs:0,decoder:`system`,equalizerToUse:`builtin`,equalizer:kC,disallowPlayAtZeroVolume:!1,pauseWhenMuted:!1,resumeWhenUnmuted:!1}';
+    'AC={playbackSpeed:1,pitchSemitones:0,preservePitch:!0,audioFocusLevel:1,gaplessPlayback:!1,fadeInEnabled:!1,fadeInMs:0,fadeOutEnabled:!1,fadeOutMs:0,decoder:`system`,equalizerToUse:`builtin`,equalizer:kC,disallowPlayAtZeroVolume:!1,pauseWhenMuted:!1,resumeWhenUnmuted:!1}';
   if (!html.includes(acDefaultsOrig)) throw new Error('Missing AC defaults hook');
   html = html.replace(acDefaultsOrig, acDefaultsPatch);
 
   const ncOrig = 'function NC(){try{';
-  const ncPatch = 'function NC(){return AC;try{';
+  const ncPatch = 'function NC(){try{localStorage.removeItem(jC)}catch{}return AC;try{';
   if (!html.includes(ncOrig)) throw new Error('Missing NC() loader hook');
   html = html.replace(ncOrig, ncPatch);
 
@@ -517,10 +517,53 @@ async function main() {
   if (!html.includes(zcOrig)) throw new Error('Missing zC() WebAudio EQ hook');
   html = html.replace(zcOrig, zcPatch);
 
+  const btOrig =
+    'async function BT(e,t){let n=kT();if(n!=null&&n.setAudioFocusConfig)try{await n.setAudioFocusConfig({level:e,isPlaying:t})}catch{}}';
+  const btPatch =
+    'async function BT(e,t){let n=kT();if(n!=null&&n.setAudioFocusConfig)try{await n.setAudioFocusConfig({level:0,isPlaying:!1})}catch{}}';
+  if (!html.includes(btOrig)) throw new Error('Missing BT() audio focus hook');
+  html = html.replace(btOrig, btPatch);
+
+  const wtFocusOrig =
+    'case`focus_pause`:var i;(i=e.onFocusPause)==null||i.call(e);break;case`focus_regain`:var a;(a=e.onFocusRegain)==null||a.call(e);break;case`focus_duck`:var o;(o=e.onFocusDuck)==null||o.call(e,!0);break;case`focus_unduck`:var s;(s=e.onFocusDuck)==null||s.call(e,!1)';
+  const wtFocusPatch =
+    'case`system_sleep`:var __ss;(__ss=e.onSystemSleep)==null||__ss.call(e);break;case`focus_pause`:case`focus_regain`:case`focus_duck`:case`focus_unduck`:break';
+  if (!html.includes(wtFocusOrig)) throw new Error('Missing WT focus action hook');
+  html = html.replace(wtFocusOrig, wtFocusPatch);
+
+  const ydFocusOrig =
+    'onFocusPause:()=>{P.current&&!P.current.paused&&(Oe.current=!0,yr({immediate:!0}))},onFocusRegain:()=>{var e;Oe.current&&we.current.audioFocusLevel>=4&&(e=P.current)!=null&&e.paused&&Cn.current&&(Oe.current=!1,vr())},onFocusDuck:e=>{Ee.current=e,P.current&&!Ae.current&&(P.current.volume=hr())}});return()=>{n()}}';
+  const ydFocusPatch =
+    'onFocusPause:()=>{},onFocusRegain:()=>{},onFocusDuck:()=>{},onSystemSleep:()=>{mr(),De.current=!1,Oe.current=!1,P.current&&!P.current.paused&&(P.current.pause(),P.current.volume=hr()),Pe.current&&!Pe.current.paused&&Pe.current.pause(),Ve.current.playMode===`always`&&Ve.current.enabled&&(Re({...Ve.current,enabled:!1}),q5({...Ve.current,enabled:!1})),B(!1),zT()}});let __kb=window.__KURODECK_VIDEO_BRIDGE__,__unSleep=__kb&&__kb.registerSystemSleepHandler?__kb.registerSystemSleepHandler(()=>{mr(),De.current=!1,Oe.current=!1,P.current&&!P.current.paused&&(P.current.pause(),P.current.volume=hr()),Pe.current&&!Pe.current.paused&&Pe.current.pause(),Ve.current.playMode===`always`&&Ve.current.enabled&&(Re({...Ve.current,enabled:!1}),q5({...Ve.current,enabled:!1})),B(!1),zT()}):null;return()=>{n(),__unSleep&&__unSleep()}}';
+  if (!html.includes(ydFocusOrig)) throw new Error('Missing yD focus listener hook');
+  html = html.replace(ydFocusOrig, ydFocusPatch);
+
+  const sysVolOrig =
+    '(0,L.useEffect)(()=>{if(!x9())return;let e=!0;VT().then(t=>{e&&t.available&&(Te.current=t.isMuted)});let t=UT(t=>{if(!e)return;Te.current=t.isMuted;let n=ve.current<=.001||t.isMuted,r=P.current;n?we.current.pauseWhenMuted&&r&&!r.paused&&(De.current=!0,yr({immediate:!0})):we.current.resumeWhenUnmuted&&De.current&&r&&r.paused&&Cn.current&&(De.current=!1,vr())});return()=>{e=!1,t()}},[yr,vr]);';
+  const sysVolPatch = '(0,L.useEffect)(()=>{Te.current=!1},[]);';
+  if (!html.includes(sysVolOrig)) throw new Error('Missing systemVolume mute-pause hook');
+  html = html.replace(sysVolOrig, sysVolPatch);
+
+  const repeatInitOrig = '[fe,pe]=(0,L.useState)(!1),[me,he]=(0,L.useState)(`off`),';
+  const repeatInitPatch = '[fe,pe]=(0,L.useState)(!1),[me,he]=(0,L.useState)(`all`),';
+  if (!html.includes(repeatInitOrig)) throw new Error('Missing repeat default state hook');
+  html = html.replace(repeatInitOrig, repeatInitPatch);
+
+  const hrDuckOrig = 'hr=(0,L.useCallback)(()=>{let e=Math.min(1,Math.max(0,ve.current));return Ee.current?e*.25:e},[])';
+  const hrDuckPatch = 'hr=(0,L.useCallback)(()=>Math.min(1,Math.max(0,ve.current)),[])';
+  if (!html.includes(hrDuckOrig)) throw new Error('Missing hr ducking hook');
+  html = html.replace(hrDuckOrig, hrDuckPatch);
+
   const grOrig = 'gr=(0,L.useCallback)(()=>ve.current<=.001||Te.current,[])';
   const grPatch = 'gr=(0,L.useCallback)(()=>!1,[])';
   if (!html.includes(grOrig)) throw new Error('Missing gr() zero-volume guard hook');
   html = html.replace(grOrig, grPatch);
+
+  // 37. Never request keepScreenOn anywhere in E9 so the phone obeys natural OS display timeout
+  const e9Orig = 'async function E9(e){let t=!!(e!=null&&e.keepScreenOn),n=(e==null?void 0:e.preferHighRes)??!0,';
+  const e9Patch = 'async function E9(e){let t=!1,n=(e==null?void 0:e.preferHighRes)??!0,';
+  if (!html.includes(e9Orig)) throw new Error('Missing E9 keepScreenOn hook');
+  html = html.replace(e9Orig, e9Patch);
 
   fs.writeFileSync(outputHtmlPath, html, 'utf8');
   console.log(

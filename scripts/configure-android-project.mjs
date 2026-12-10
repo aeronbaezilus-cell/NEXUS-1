@@ -41,11 +41,13 @@ function patchManifest() {
     'android.permission.READ_EXTERNAL_STORAGE',
     'android.permission.WRITE_EXTERNAL_STORAGE',
     'android.permission.MANAGE_EXTERNAL_STORAGE',
-    'android.permission.WAKE_LOCK',
     'android.permission.FOREGROUND_SERVICE',
     'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
     'android.permission.POST_NOTIFICATIONS',
   ];
+
+  // Remove any WAKE_LOCK permission so Android obeys natural screen-off and Doze sleep
+  xml = xml.replace(/^\s*<uses-permission\s+android:name="android\.permission\.WAKE_LOCK"\s*\/>\s*\n?/gm, '');
 
   const missingPerms = permissions
     .filter((perm) => !xml.includes(`android:name="${perm}"`))
@@ -442,19 +444,19 @@ public class MediaNotificationService extends Service {
         String act = intent.getAction();
         if (ACTION_FAVORITE.equals(act)) {
             MediaNotificationPlugin.emitMediaAction("favorite", -1L);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         if (ACTION_PREV.equals(act)) {
             MediaNotificationPlugin.emitMediaAction("previous", -1L);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         if (ACTION_PLAY_PAUSE.equals(act)) {
             MediaNotificationPlugin.emitMediaAction(currentPlaying ? "pause" : "play", -1L);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         if (ACTION_NEXT.equals(act)) {
             MediaNotificationPlugin.emitMediaAction("next", -1L);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         if (ACTION_STOP.equals(act)) {
             handleStopCompletely();
@@ -476,7 +478,7 @@ public class MediaNotificationService extends Service {
             if (stateChanged) {
                 postForegroundNotification();
             }
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         if (ACTION_UPDATE_MEDIA.equals(act)) {
             currentTitle = intent.getStringExtra("title");
@@ -504,7 +506,7 @@ public class MediaNotificationService extends Service {
             updateMetadataOnly();
             updatePlaybackStateOnly();
             postForegroundNotification();
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         return START_NOT_STICKY;
     }
@@ -708,8 +710,10 @@ public class MediaNotificationService extends Service {
 
 import android.Manifest;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.media.AudioAttributes;
@@ -721,7 +725,12 @@ import android.media.audiofx.AudioEffect;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -735,12 +744,20 @@ import java.lang.ref.WeakReference;
 @CapacitorPlugin(name = "MediaNotification")
 public class MediaNotificationPlugin extends Plugin {
     private static WeakReference<MediaNotificationPlugin> activeInstance = new WeakReference<>(null);
+    private static volatile long lastUserInteractionAt = SystemClock.elapsedRealtime();
 
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
     private boolean askedNotifPerm = false;
-    private int currentFocusLevel = 3;
+    private int currentFocusLevel = 1;
     private ContentObserver volumeObserver;
+    private BroadcastReceiver screenOffReceiver;
+    private final Handler sleepHandler = new Handler(Looper.getMainLooper());
+    private volatile boolean mediaActive = false;
+
+    public static void noteUserInteraction() {
+        lastUserInteractionAt = SystemClock.elapsedRealtime();
+    }
 
     public static void emitMediaAction(String action, long positionMs) {
         MediaNotificationPlugin instance = activeInstance.get();
@@ -755,10 +772,104 @@ public class MediaNotificationPlugin extends Plugin {
         } catch (Throwable ignored) {}
     }
 
+    private long getSystemScreenOffTimeoutMs() {
+        try {
+            int ms = Settings.System.getInt(
+                getContext().getContentResolver(),
+                Settings.System.SCREEN_OFF_TIMEOUT,
+                60000
+            );
+            if (ms > 0 && ms <= 3600000) {
+                return Math.max(15000L, (long) ms);
+            }
+        } catch (Throwable ignored) {}
+        return 60000L;
+    }
+
+    private void clearKeepScreenOnRecursive(View v) {
+        if (v == null) return;
+        try {
+            if (v.getKeepScreenOn()) {
+                v.setKeepScreenOn(false);
+            }
+            if (v instanceof ViewGroup) {
+                ViewGroup vg = (ViewGroup) v;
+                for (int i = 0; i < vg.getChildCount(); i++) {
+                    clearKeepScreenOnRecursive(vg.getChildAt(i));
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void enforceNaturalScreenTimeoutOnViews() {
+        if (getActivity() == null) return;
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                clearKeepScreenOnRecursive(getActivity().getWindow().getDecorView());
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void triggerSystemSleepShutdown() {
+        mediaActive = false;
+        sleepHandler.removeCallbacks(idleMonitorRunnable);
+        enforceNaturalScreenTimeoutOnViews();
+        emitMediaAction("system_sleep", -1L);
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(() -> {
+                try {
+                    if (getBridge() != null && getBridge().getWebView() != null) {
+                        getBridge().getWebView().evaluateJavascript(
+                            "try{window.__NEXUS_SYSTEM_SLEEP__&&window.__NEXUS_SYSTEM_SLEEP__()}catch(e){}",
+                            null
+                        );
+                    }
+                } catch (Throwable ignored) {}
+            });
+        }
+        try {
+            Context ctx = getContext();
+            Intent i = new Intent(ctx, MediaNotificationService.class);
+            i.setAction(MediaNotificationService.ACTION_CLEAR_MEDIA);
+            ctx.startService(i);
+        } catch (Throwable ignored) {}
+        abandonAudioFocus();
+    }
+
+    private final Runnable idleMonitorRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!mediaActive) return;
+            enforceNaturalScreenTimeoutOnViews();
+            try {
+                PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+                boolean interactive = pm == null || pm.isInteractive();
+                long idleMs = SystemClock.elapsedRealtime() - lastUserInteractionAt;
+                long timeoutMs = getSystemScreenOffTimeoutMs();
+                if (interactive && idleMs >= timeoutMs + 2500L) {
+                    triggerSystemSleepShutdown();
+                    return;
+                }
+            } catch (Throwable ignored) {}
+            sleepHandler.postDelayed(this, 5000L);
+        }
+    };
+
+    private void setMediaActiveState(boolean active) {
+        mediaActive = active;
+        enforceNaturalScreenTimeoutOnViews();
+        sleepHandler.removeCallbacks(idleMonitorRunnable);
+        if (active) {
+            sleepHandler.postDelayed(idleMonitorRunnable, 5000L);
+        }
+    }
+
     @Override
     public void load() {
         super.load();
         activeInstance = new WeakReference<>(this);
+        lastUserInteractionAt = SystemClock.elapsedRealtime();
         audioManager = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
         volumeObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
             @Override
@@ -774,11 +885,41 @@ public class MediaNotificationPlugin extends Plugin {
                 volumeObserver
             );
         } catch (Throwable ignored) {}
+        screenOffReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    long idleMs = SystemClock.elapsedRealtime() - lastUserInteractionAt;
+                    long timeoutMs = getSystemScreenOffTimeoutMs();
+                    long thresholdMs = Math.max(8000L, Math.min((long) (timeoutMs * 0.65), 25000L));
+                    if (idleMs >= thresholdMs) {
+                        triggerSystemSleepShutdown();
+                    }
+                }
+            }
+        };
+        try {
+            IntentFilter screenFilter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            ContextCompat.registerReceiver(
+                getContext(),
+                screenOffReceiver,
+                screenFilter,
+                ContextCompat.RECEIVER_EXPORTED
+            );
+        } catch (Throwable ignored) {}
     }
 
     @Override
     protected void handleOnDestroy() {
         activeInstance = new WeakReference<>(null);
+        mediaActive = false;
+        sleepHandler.removeCallbacks(idleMonitorRunnable);
+        if (screenOffReceiver != null) {
+            try {
+                getContext().unregisterReceiver(screenOffReceiver);
+            } catch (Throwable ignored) {}
+            screenOffReceiver = null;
+        }
         if (volumeObserver != null) {
             try {
                 getContext().getContentResolver().unregisterContentObserver(volumeObserver);
@@ -786,6 +927,12 @@ public class MediaNotificationPlugin extends Plugin {
         }
         abandonAudioFocus();
         super.handleOnDestroy();
+    }
+
+    @PluginMethod
+    public void noteUserInteraction(PluginCall call) {
+        noteUserInteraction();
+        call.resolve();
     }
 
     private void ensureNotificationPermissionIfNeeded() {
@@ -818,12 +965,14 @@ public class MediaNotificationPlugin extends Plugin {
     @PluginMethod
     public void updateMedia(PluginCall call) {
         Context ctx = getContext();
+        boolean playing = Boolean.TRUE.equals(call.getBoolean("isPlaying", false));
+        setMediaActiveState(playing);
         Intent i = new Intent(ctx, MediaNotificationService.class);
         i.setAction(MediaNotificationService.ACTION_UPDATE_MEDIA);
         i.putExtra("title", call.getString("title", "NEXUS #1"));
         i.putExtra("artist", call.getString("artist", "<unknown>"));
         i.putExtra("album", call.getString("album", "NEXUS #1"));
-        i.putExtra("isPlaying", Boolean.TRUE.equals(call.getBoolean("isPlaying", false)));
+        i.putExtra("isPlaying", playing);
         i.putExtra("isFavorite", Boolean.TRUE.equals(call.getBoolean("isFavorite", false)));
         Number dur = call.getDouble("durationMs", 0.0);
         Number pos = call.getDouble("positionMs", 0.0);
@@ -843,9 +992,11 @@ public class MediaNotificationPlugin extends Plugin {
     @PluginMethod
     public void updatePosition(PluginCall call) {
         Context ctx = getContext();
+        boolean playing = Boolean.TRUE.equals(call.getBoolean("isPlaying", false));
+        setMediaActiveState(playing);
         Intent i = new Intent(ctx, MediaNotificationService.class);
         i.setAction(MediaNotificationService.ACTION_UPDATE_POSITION);
-        i.putExtra("isPlaying", Boolean.TRUE.equals(call.getBoolean("isPlaying", false)));
+        i.putExtra("isPlaying", playing);
         Number dur = call.getDouble("durationMs", 0.0);
         Number pos = call.getDouble("positionMs", 0.0);
         Number rate = call.getDouble("playbackRate", 1.0);
@@ -860,6 +1011,7 @@ public class MediaNotificationPlugin extends Plugin {
 
     @PluginMethod
     public void clearMedia(PluginCall call) {
+        setMediaActiveState(false);
         Context ctx = getContext();
         Intent i = new Intent(ctx, MediaNotificationService.class);
         i.setAction(MediaNotificationService.ACTION_CLEAR_MEDIA);
@@ -897,41 +1049,15 @@ public class MediaNotificationPlugin extends Plugin {
 
     @PluginMethod
     public void setAudioFocusConfig(PluginCall call) {
-        currentFocusLevel = call.getInt("level", 3);
-        boolean isPlaying = Boolean.TRUE.equals(call.getBoolean("isPlaying", false));
-        if (isPlaying && currentFocusLevel > 0) {
-            requestAudioFocus();
-        } else if (!isPlaying) {
-            abandonAudioFocus();
-        }
+        currentFocusLevel = call.getInt("level", 1);
+        abandonAudioFocus();
         call.resolve();
     }
 
     private void requestAudioFocus() {
-        if (audioManager == null) return;
-        try {
-            abandonAudioFocus();
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build();
-            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(attrs)
-                .setWillPauseWhenDucked(false)
-                .setOnAudioFocusChangeListener(focusChange -> {
-                    if (focusChange == AudioManager.AUDIOFOCUS_LOSS
-                        || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                        emitMediaAction("focus_pause", -1L);
-                    } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-                        emitMediaAction("focus_duck", -1L);
-                    } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
-                        emitMediaAction("focus_unduck", -1L);
-                        emitMediaAction("focus_regain", -1L);
-                    }
-                })
-                .build();
-            audioManager.requestAudioFocus(focusRequest);
-        } catch (Throwable ignored) {}
+        // Intentionally disabled: Chromium WebView audio manages media focus directly
+        // without competing MediaNotificationPlugin AudioFocus loss pauses.
+        abandonAudioFocus();
     }
 
     private void abandonAudioFocus() {
@@ -1166,15 +1292,10 @@ public class InternalStoragePlugin extends Plugin {
 
     @PluginMethod
     public void requestHardwareAcceleration(PluginCall call) {
-        final boolean keepScreenOn = Boolean.TRUE.equals(call.getBoolean("keepScreenOn", false));
         if (getActivity() != null) {
             getActivity().runOnUiThread(() -> {
                 try {
-                    if (keepScreenOn) {
-                        getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    } else {
-                        getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    }
+                    getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 } catch (Throwable ignored) {}
             });
         }
@@ -1195,7 +1316,7 @@ public class InternalStoragePlugin extends Plugin {
         res.put("windowHardwareAccelerated", true);
         res.put("webViewHardwareAccelerated", true);
         res.put("layerTypeHardware", true);
-        res.put("keepScreenOnApplied", keepScreenOn);
+        res.put("keepScreenOnApplied", false);
         res.put("supports4kHardwareDecoding", decoders4K.length() > 0);
         res.put("decoders4K", decoders4K);
         res.put("preferredDecoder", decoders4K.length() > 0 ? decoders4K.optString(0, "") : "");
@@ -1729,6 +1850,12 @@ public class InternalStoragePlugin extends Plugin {
   fs.writeFileSync(path.join(javaPkgDir, 'InternalStoragePlugin.java'), internalStorageJava, 'utf8');
 
   let updatedMain = mainSrc;
+  if (!updatedMain.includes('import android.view.WindowManager;')) {
+    updatedMain = updatedMain.replace(
+      'import com.getcapacitor.BridgeActivity;',
+      'import android.view.WindowManager;\nimport com.getcapacitor.BridgeActivity;',
+    );
+  }
   if (!updatedMain.includes('import androidx.activity.OnBackPressedCallback;')) {
     updatedMain = updatedMain.replace(
       'import com.getcapacitor.BridgeActivity;',
@@ -1750,6 +1877,7 @@ public class InternalStoragePlugin extends Plugin {
   if (!updatedMain.includes('__NEXUS_BACK_HANDLER__')) {
     const backHook = [
       'super.onCreate(savedInstanceState);',
+      '        try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable ignored) {}',
       '        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {',
       '            @Override',
       '            public void handleOnBackPressed() {',
@@ -1766,6 +1894,31 @@ public class InternalStoragePlugin extends Plugin {
       '        });',
     ].join('\n');
     updatedMain = updatedMain.replace('super.onCreate(savedInstanceState);', backHook);
+  }
+  if (!updatedMain.includes('MediaNotificationPlugin.noteUserInteraction()')) {
+    const lifeHooks = [
+      '    @Override',
+      '    public void onResume() {',
+      '        super.onResume();',
+      '        try {',
+      '            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);',
+      '            if (bridge != null && bridge.getWebView() != null) {',
+      '                bridge.getWebView().setKeepScreenOn(false);',
+      '            }',
+      '        } catch (Throwable ignored) {}',
+      '    }',
+      '',
+      '    @Override',
+      '    public void onUserInteraction() {',
+      '        super.onUserInteraction();',
+      '        MediaNotificationPlugin.noteUserInteraction();',
+      '    }',
+      '}',
+    ].join('\n');
+    const lastBrace = updatedMain.lastIndexOf('}');
+    if (lastBrace !== -1) {
+      updatedMain = updatedMain.slice(0, lastBrace) + lifeHooks + updatedMain.slice(lastBrace + 1);
+    }
   }
   if (updatedMain !== mainSrc) {
     fs.writeFileSync(mainActivityFile, updatedMain, 'utf8');
