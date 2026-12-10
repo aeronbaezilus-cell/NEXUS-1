@@ -227,6 +227,15 @@ async function startServer() {
       'Content-Disposition',
       'attachment; filename="nexus-1.html"',
     );
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (/\bgzip\b/i.test(acceptEnc)) {
+      const gz = zlib.gzipSync(Buffer.from(htmlWithServer, 'utf-8'), { level: 6 });
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(gz.length));
+      res.send(gz);
+      return;
+    }
     res.send(htmlWithServer);
   });
 
@@ -239,6 +248,16 @@ async function startServer() {
     const rawHtml = fs.readFileSync(file, 'utf8');
     const htmlWithServer = injectServerConfigIntoHtml(rawHtml, req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (/\bgzip\b/i.test(acceptEnc)) {
+      const gz = zlib.gzipSync(Buffer.from(htmlWithServer, 'utf-8'), { level: 6 });
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(gz.length));
+      res.send(gz);
+      return;
+    }
     res.send(htmlWithServer);
   });
 
