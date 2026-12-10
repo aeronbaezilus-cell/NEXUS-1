@@ -7,6 +7,10 @@ import {
   setupMediaSessionSync,
   updateMediaSessionPosition,
 } from './nexusMediaSession';
+import {
+  initInactivitySleep,
+  registerSystemSleepHandler,
+} from './nexusInactivitySleep';
 
 installApkFetchBridge();
 
@@ -1384,6 +1388,7 @@ export function syncActiveMediaSession(opts: Parameters<typeof setupMediaSession
 export function attachGlobalBridge() {
   if (typeof window === 'undefined') return;
   installGlobalAudioUnlock();
+  initInactivitySleep();
   initNexusQuickHub();
   preloadDefaultBatmanCover();
 
@@ -1404,6 +1409,7 @@ export function attachGlobalBridge() {
     updateMediaSessionPosition,
     clearMediaSession,
     getDefaultCoverDataUrl: getDefaultBatmanCoverDataUrl,
+    registerSystemSleepHandler,
   };
 }
 
