@@ -6,6 +6,7 @@
 
 import {
   prepareBrowserWindow,
+  recordExternalDownload,
   renderBrowserWindowPage,
   renderLinksInlinePanel,
   stopBrowserWindowPolling,
@@ -22,7 +23,9 @@ import {
   syncAudioPlayCounts,
 } from './nexusMostPlayed';
 import { initLineTheme, openLineColorModal } from './nexusLineTheme';
+import { initLetterTheme, openLetterColorModal } from './nexusTextTheme';
 import { openVideoToMp3Modal } from './nexusVideoToMp3';
+import { openUrlDownloaderModal } from './nexusUrlDownloader';
 import { resolveApiUrl } from './apkBridge';
 
 export type HubSectionId =
@@ -760,9 +763,11 @@ function ensureStyles(): void {
       border-radius: 10px;
       border: 1px solid var(--nexus-line-soft, rgba(255, 255, 255, 0.08));
       background: rgba(255, 255, 255, 0.025);
-      color: rgba(212, 212, 216, 0.8);
+      color: var(--nexus-text-soft, rgba(212, 212, 216, 0.8));
       font-size: 11px;
       font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
       cursor: pointer;
       transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms;
     }
@@ -1418,7 +1423,24 @@ function renderTileGridInto(host: HTMLElement): void {
   const rightGroup = document.createElement('div');
   rightGroup.style.display = 'flex';
   rightGroup.style.alignItems = 'center';
+  rightGroup.style.flexWrap = 'wrap';
+  rightGroup.style.justifyContent = 'flex-end';
   rightGroup.style.gap = '6px';
+
+  const letterBtn = document.createElement('button');
+  letterBtn.type = 'button';
+  letterBtn.className = 'nh-collapse-btn';
+  const letterDot = document.createElement('span');
+  letterDot.style.cssText =
+    'width:13px;height:13px;border-radius:9999px;background:rgba(255,255,255,0.08);border:1px solid var(--nexus-text-hex,#ffffff);color:var(--nexus-text-hex,#ffffff);display:inline-flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;line-height:1;';
+  letterDot.setAttribute('data-nexus-letter-keep', 'true');
+  letterDot.textContent = 'A';
+  const letterTxt = document.createElement('span');
+  letterTxt.textContent = 'Letter Color';
+  letterBtn.appendChild(letterDot);
+  letterBtn.appendChild(letterTxt);
+  letterBtn.addEventListener('click', () => openLetterColorModal());
+  rightGroup.appendChild(letterBtn);
 
   const lineBtn = document.createElement('button');
   lineBtn.type = 'button';
@@ -1532,6 +1554,7 @@ function renderModal(): void {
       onClose: closeModal,
       onAddFile: () =>
         triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true),
+      onOpenUrlDownloader: ({ url, profile, autoInspect }) => openUrlDownloader(url, profile, autoInspect),
       onToast: (msg) => appState?.showToast(msg),
       onPlayStream: ({ url, title, profile }) => {
         const cleanTitle = (title || 'Series Stream').replace(/\.mp4$/i, '');
@@ -1641,6 +1664,17 @@ function renderModal(): void {
   }
 
   if (activeModalSection === 'video') {
+    const dlHdrBtn = document.createElement('button');
+    dlHdrBtn.type = 'button';
+    dlHdrBtn.className = 'nh-collapse-btn';
+    dlHdrBtn.setAttribute('aria-label', 'Download HD Video via URL');
+    dlHdrBtn.title = 'Download HD Video via URL';
+    dlHdrBtn.style.minHeight = '36px';
+    dlHdrBtn.style.padding = '0 10px';
+    dlHdrBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download URL</span>`;
+    dlHdrBtn.addEventListener('click', () => openUrlDownloader());
+    headActions.appendChild(dlHdrBtn);
+
     const mp3HdrBtn = document.createElement('button');
     mp3HdrBtn.type = 'button';
     mp3HdrBtn.className = 'nh-collapse-btn';
@@ -1675,6 +1709,17 @@ function renderModal(): void {
     });
     headActions.appendChild(newBtn);
   } else if (activeModalSection === 'downloads') {
+    const dlHdrBtn = document.createElement('button');
+    dlHdrBtn.type = 'button';
+    dlHdrBtn.className = 'nh-collapse-btn';
+    dlHdrBtn.setAttribute('aria-label', 'Download HD Video via URL');
+    dlHdrBtn.title = 'Download HD Video via URL';
+    dlHdrBtn.style.minHeight = '36px';
+    dlHdrBtn.style.padding = '0 10px';
+    dlHdrBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download URL</span>`;
+    dlHdrBtn.addEventListener('click', () => openUrlDownloader());
+    headActions.appendChild(dlHdrBtn);
+
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'nh-icon-btn';
@@ -2708,6 +2753,8 @@ function getBrowserDeps(forInline: boolean) {
     onClose: closeModal,
     onAddFile: () =>
       triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true),
+    onOpenUrlDownloader: ({ url, profile, autoInspect }: { url?: string; profile: 'brave' | 'google'; autoInspect?: boolean }) =>
+      openUrlDownloader(url, profile, autoInspect),
     onToast: (msg: string) => appState?.showToast(msg),
     onOpenWindow: forInline
       ? () => {
@@ -2824,15 +2871,58 @@ function mountVideoMp3Button(el: HTMLElement | null, entry: HubFileEntry | null 
   };
 }
 
+function openUrlDownloader(
+  initialUrl?: string,
+  profile: 'brave' | 'google' = 'brave',
+  autoInspect = false,
+): void {
+  openUrlDownloaderModal(
+    {
+      saveToVideosFolder: appState
+        ? (files) => {
+            appState?.uploadToFolder('', files, { allowVideos: true });
+          }
+        : undefined,
+      onPlayDownloadedFile: (file) => {
+        const entry = {
+          id: `local:${file.name}:${file.size}`,
+          name: file.name,
+          relativePath: file.name,
+          folderPath: '',
+          size: file.size,
+          lastModified: file.lastModified,
+          mimeType: file.type || 'video/mp4',
+          category: 'video',
+          extension: 'mp4',
+          file,
+        } as HubFileEntry & { file: File };
+        playOrOpenEntry(entry);
+      },
+      onRecordDownload: (rec) => recordExternalDownload(rec),
+      onToast: (msg) => appState?.showToast(msg),
+    },
+    { initialUrl, profile, autoInspect },
+  );
+}
+
 export function initNexusQuickHub(): void {
   if (typeof window === 'undefined') return;
   initLineTheme();
+  initLetterTheme();
   installNexusDiagnosticsCapture();
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && activeModalSection) {
       closeModal();
     }
   });
+
+  function hasOpenModal(): boolean {
+    if (activeModalSection) return true;
+    if (typeof document !== 'undefined') {
+      return !!document.querySelector('.nh-overlay, .nbw-overlay, [data-nexus-modal="true"]');
+    }
+    return false;
+  }
 
   (window as any).__NEXUS_HUB__ = {
     syncAppState,
@@ -2842,9 +2932,12 @@ export function initNexusQuickHub(): void {
     mountLinksPanel,
     mountMostPlayedPanel,
     openLineColorModal,
+    openLetterColorModal,
     openVideoToMp3,
+    openUrlDownloader,
     openSection,
     closeModal,
+    hasOpenModal,
     recordVideoHistory,
     recordDiagnostic: recordPlayerDiagnostic,
     toggleVideoFavorite,

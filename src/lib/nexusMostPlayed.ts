@@ -1,4 +1,5 @@
 import { openLineColorModal } from './nexusLineTheme';
+import { openLetterColorModal } from './nexusTextTheme';
 
 /**
  * Most Played Feature & Timestamped Play-Count Engine for NEXUS #1
@@ -685,11 +686,33 @@ export function renderMostPlayedView(
     title.textContent = 'Most played';
     headRow.appendChild(title);
 
+    const btnGroup = document.createElement('div');
+    btnGroup.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+
+    const letterBtn = document.createElement('button');
+    letterBtn.type = 'button';
+    letterBtn.className = 'nmp-shuffle-btn';
+    letterBtn.style.minHeight = '32px';
+    letterBtn.style.padding = '0 10px';
+    letterBtn.style.whiteSpace = 'nowrap';
+    const letterDot = document.createElement('span');
+    letterDot.style.cssText =
+      'width:14px;height:14px;border-radius:9999px;background:rgba(255,255,255,0.08);border:1px solid var(--nexus-text-hex, #ffffff);color:var(--nexus-text-hex, #ffffff);display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;line-height:1;';
+    letterDot.setAttribute('data-nexus-letter-keep', 'true');
+    letterDot.textContent = 'A';
+    const llbl = document.createElement('span');
+    llbl.textContent = 'Letter Color';
+    letterBtn.appendChild(letterDot);
+    letterBtn.appendChild(llbl);
+    letterBtn.addEventListener('click', () => openLetterColorModal());
+    btnGroup.appendChild(letterBtn);
+
     const colorBtn = document.createElement('button');
     colorBtn.type = 'button';
     colorBtn.className = 'nmp-shuffle-btn';
     colorBtn.style.minHeight = '32px';
     colorBtn.style.padding = '0 10px';
+    colorBtn.style.whiteSpace = 'nowrap';
     const dot = document.createElement('span');
     dot.style.cssText =
       'width:10px;height:10px;border-radius:9999px;background:var(--nexus-line-hex, #ffffff);border:1px solid rgba(255,255,255,0.45);';
@@ -698,7 +721,9 @@ export function renderMostPlayedView(
     colorBtn.appendChild(dot);
     colorBtn.appendChild(clbl);
     colorBtn.addEventListener('click', () => openLineColorModal());
-    headRow.appendChild(colorBtn);
+    btnGroup.appendChild(colorBtn);
+
+    headRow.appendChild(btnGroup);
 
     wrap.appendChild(headRow);
   }

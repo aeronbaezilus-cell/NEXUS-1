@@ -86,7 +86,7 @@ const BRAVE_SHIELD_DOMAINS = [
 const sessions = new Map<BrowserProfileId, ManagedProfileSession>();
 const launchLocks = new Map<BrowserProfileId, Promise<ManagedProfileSession>>();
 
-function parseProfileId(raw: unknown): BrowserProfileId {
+export function parseProfileId(raw: unknown): BrowserProfileId {
   return raw === 'google' ? 'google' : 'brave';
 }
 
@@ -149,7 +149,7 @@ function isBlockedHostname(hostname: string): boolean {
   return false;
 }
 
-async function assertSafePublicUrl(rawUrl: string, resolveDns = false): Promise<URL> {
+export async function assertSafePublicUrl(rawUrl: string, resolveDns = false): Promise<URL> {
   const parsed = new URL(rawUrl.trim());
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('Only HTTP and HTTPS URLs are permitted.');
@@ -872,7 +872,7 @@ export async function handleBrowserFrame(req: Request, res: Response): Promise<v
   }
 }
 
-async function getSessionRequestHeaders(profile: BrowserProfileId, targetUrl: URL): Promise<Record<string, string>> {
+export async function getSessionRequestHeaders(profile: BrowserProfileId, targetUrl: URL): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'User-Agent': profile === 'brave' ? BRAVE_UA : GOOGLE_UA,
   };
@@ -893,6 +893,135 @@ async function getSessionRequestHeaders(profile: BrowserProfileId, targetUrl: UR
     }
   }
   return headers;
+}
+
+export async function extractMediaFromPageWithPlaywright(
+  targetUrl: URL,
+  profile: BrowserProfileId,
+): Promise<{
+  title: string;
+  pageUrl: string;
+  thumbnail?: string;
+  candidates: Array<{ url: string; kind: 'hls' | 'mp4' | 'video'; contentType: string; width?: number; height?: number }>;
+}> {
+  const session = await getOrCreateSession(profile);
+  const page = await session.context.newPage();
+  const captured = new Map<string, { url: string; kind: 'hls' | 'mp4' | 'video'; contentType: string }>();
+
+  page.on('response', (resp) => {
+    try {
+      const u = resp.url();
+      if (!/^https?:\/\//i.test(u) || u.startsWith('blob:')) return;
+      if (isBlockedHostname(new URL(u).hostname)) return;
+      if (/\.ts(\?|$)/i.test(u)) return;
+      const ct = resp.headers()['content-type'] || '';
+      const kind = classifyMediaUrl(u, ct);
+      if (kind && !captured.has(u)) {
+        captured.set(u, { url: u, kind, contentType: ct || (kind === 'hls' ? 'application/vnd.apple.mpegurl' : 'video/mp4') });
+      }
+    } catch {
+      // ignore
+    }
+  });
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 }).catch(() => {});
+    await page.goto(targetUrl.toString(), { waitUntil: 'domcontentloaded', timeout: 18000 }).catch(() => {});
+    await page.waitForTimeout(1600);
+
+    // Trigger playback if an HTML5 player is paused waiting for click
+    await page
+      .evaluate(() => {
+        const vids = Array.from(document.querySelectorAll('video'));
+        for (const v of vids) {
+          try {
+            v.muted = true;
+            void v.play?.().catch(() => {});
+          } catch {
+            // ignore
+          }
+        }
+        const playBtn = document.querySelector(
+          'button[aria-label*="play" i], [class*="play-button" i], [class*="vjs-big-play-button" i], .jw-display-icon-container',
+        ) as HTMLElement | null;
+        playBtn?.click?.();
+      })
+      .catch(() => {});
+
+    await page.waitForTimeout(2200);
+
+    const domData = await page
+      .evaluate(() => {
+        const title =
+          document.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
+          document.title ||
+          '';
+        const thumbnail =
+          document.querySelector('meta[property="og:image"]')?.getAttribute('content') ||
+          document.querySelector('video')?.getAttribute('poster') ||
+          '';
+        const urls: Array<{ url: string; width?: number; height?: number }> = [];
+        const add = (u: string | null | undefined, width?: number, height?: number) => {
+          if (u && /^https?:\/\//i.test(u)) urls.push({ url: u, width, height });
+        };
+        document.querySelectorAll('video').forEach((v) => {
+          const w = v.videoWidth || undefined;
+          const h = v.videoHeight || undefined;
+          add(v.currentSrc || v.src, w, h);
+          v.querySelectorAll('source').forEach((s) => add(s.src, w, h));
+        });
+        for (const sel of [
+          'meta[property="og:video:secure_url"]',
+          'meta[property="og:video:url"]',
+          'meta[property="og:video"]',
+          'meta[name="twitter:player:stream"]',
+        ]) {
+          add(document.querySelector(sel)?.getAttribute('content'));
+        }
+        return { title, thumbnail, urls };
+      })
+      .catch(() => ({ title: '', thumbnail: '', urls: [] as Array<{ url: string; width?: number; height?: number }> }));
+
+    const out: Array<{
+      url: string;
+      kind: 'hls' | 'mp4' | 'video';
+      contentType: string;
+      width?: number;
+      height?: number;
+    }> = [];
+    const seen = new Set<string>();
+
+    for (const item of captured.values()) {
+      seen.add(item.url);
+      out.push(item);
+    }
+    for (const d of domData.urls) {
+      if (seen.has(d.url)) continue;
+      try {
+        if (isBlockedHostname(new URL(d.url).hostname)) continue;
+      } catch {
+        continue;
+      }
+      const kind = classifyMediaUrl(d.url) || 'mp4';
+      seen.add(d.url);
+      out.push({
+        url: d.url,
+        kind,
+        contentType: kind === 'hls' ? 'application/vnd.apple.mpegurl' : 'video/mp4',
+        width: d.width,
+        height: d.height,
+      });
+    }
+
+    return {
+      title: domData.title || targetUrl.hostname,
+      pageUrl: page.url() || targetUrl.toString(),
+      thumbnail: domData.thumbnail || undefined,
+      candidates: out,
+    };
+  } finally {
+    await page.close().catch(() => {});
+  }
 }
 
 export async function handleProxyVideoStream(req: Request, res: Response): Promise<void> {

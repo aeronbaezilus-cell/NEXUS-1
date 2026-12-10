@@ -145,6 +145,7 @@ export function openLineColorModal(onUpdated?: (cfg: LineThemeConfig) => void): 
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', 'Transparent Lines Color');
+  overlay.setAttribute('data-nexus-modal', 'true');
   overlay.style.cssText = [
     'position:fixed',
     'inset:0',
@@ -193,10 +194,16 @@ export function openLineColorModal(onUpdated?: (cfg: LineThemeConfig) => void): 
   closeBtn.style.cssText =
     'width:38px;height:38px;border-radius:9999px;border:1px solid var(--nexus-line-mid, rgba(255,255,255,0.14));background:rgba(255,255,255,0.06);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;';
   closeBtn.textContent = '×';
+  let onKeyDown: ((ev: KeyboardEvent) => void) | null = null;
   const close = () => {
+    if (onKeyDown) window.removeEventListener('keydown', onKeyDown);
     overlay.remove();
     if (modalEl === overlay) modalEl = null;
   };
+  onKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape') close();
+  };
+  window.addEventListener('keydown', onKeyDown);
   closeBtn.addEventListener('click', close);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) close();

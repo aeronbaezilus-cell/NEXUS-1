@@ -69,6 +69,7 @@ export interface BrowserWindowDeps {
   onClose: () => void;
   onPlayStream: (opts: { url: string; title: string; profile: BrowserProfileId }) => void;
   onAddFile: () => void;
+  onOpenUrlDownloader?: (opts: { url?: string; profile: BrowserProfileId; autoInspect?: boolean }) => void;
   onToast: (msg: string) => void;
   onOpenWindow?: () => void;
 }
@@ -177,6 +178,15 @@ function addDownloadRecord(rec: DownloadRecord): void {
   } catch {
     // ignore
   }
+}
+
+export function recordExternalDownload(rec: { url: string; title: string; profile: BrowserProfileId }): void {
+  addDownloadRecord({
+    url: rec.url,
+    title: rec.title,
+    profile: rec.profile,
+    addedAt: Date.now(),
+  });
 }
 
 function loadBookmarks(): Array<{ label: string; url: string }> {
@@ -401,7 +411,7 @@ function ensureBrowserStyles(): void {
     .nb-action-pair {
       margin-top: 12px;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
       gap: 10px;
     }
     .nb-btn-half {
@@ -866,7 +876,7 @@ function renderLinkHubContent(
   urlForm.appendChild(pasteBtn);
   inner.appendChild(urlForm);
 
-  // Add File + Submit Buttons
+  // Add File + Download HD + Submit Buttons
   const actionPair = document.createElement('div');
   actionPair.className = 'nb-action-pair';
 
@@ -879,6 +889,25 @@ function renderLinkHubContent(
   addFileBtn.appendChild(addTxt);
   addFileBtn.addEventListener('click', deps.onAddFile);
   actionPair.appendChild(addFileBtn);
+
+  if (deps.onOpenUrlDownloader) {
+    const dlUrlBtn = document.createElement('button');
+    dlUrlBtn.type = 'button';
+    dlUrlBtn.className = 'nh-btn nb-btn-half';
+    dlUrlBtn.appendChild(iconSvg('download', 17));
+    const dlTxt = document.createElement('span');
+    dlTxt.textContent = 'Download HD';
+    dlUrlBtn.appendChild(dlTxt);
+    dlUrlBtn.addEventListener('click', () => {
+      const val = urlInput.value.trim();
+      deps.onOpenUrlDownloader?.({
+        url: val || undefined,
+        profile: activeProfile,
+        autoInspect: Boolean(val),
+      });
+    });
+    actionPair.appendChild(dlUrlBtn);
+  }
 
   const submitBtn = document.createElement('button');
   submitBtn.type = 'button';
@@ -1693,8 +1722,16 @@ function renderLiveBrowserView(shell: HTMLElement, modalRootEl: HTMLElement, dep
       dlBtn.style.minHeight = '36px';
       dlBtn.style.padding = '0 12px';
       dlBtn.style.fontSize = '12px';
-      dlBtn.textContent = 'Save MP4';
+      dlBtn.textContent = 'Save HD MP4';
       dlBtn.addEventListener('click', () => {
+        if (deps.onOpenUrlDownloader) {
+          deps.onOpenUrlDownloader({
+            url: topStream.url,
+            profile: activeProfile,
+            autoInspect: true,
+          });
+          return;
+        }
         triggerStreamDownload(topStream.url, topStream.title || state.title || 'Series', activeProfile, deps);
       });
 

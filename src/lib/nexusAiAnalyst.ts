@@ -6,7 +6,10 @@
 
 import {
   getConfiguredServerUrl,
+  getLastServerProbeDiagnostic,
+  isExternalAppContext,
   isNativeApk,
+  probeWorkingServerUrl,
   setConfiguredServerUrl,
 } from './apkBridge';
 
@@ -157,6 +160,7 @@ async function collectFullPlayerSnapshot(base: AiSnapshotInput) {
   return {
     capturedAtIso: new Date().toISOString(),
     appBrand: 'NEXUS #1',
+    runtimeMode: isNativeApk() ? 'android-apk' : isExternalAppContext() ? 'standalone-html' : 'live-web',
     library: {
       totalFiles: base.allEntriesCount,
       audioTracks: base.audioCount,
@@ -451,42 +455,56 @@ export function renderAiAnalystPage(
   scroll.appendChild(inner);
   shell.appendChild(scroll);
 
-  // Native APK optional server link bar (only rendered inside Android APK)
-  if (isNativeApk()) {
+  // Optional Server Connection bar for downloaded HTML & Android APK
+  let srvStatusEl: HTMLElement | null = null;
+  let srvInputEl: HTMLInputElement | null = null;
+  if (isExternalAppContext()) {
     const srvCard = document.createElement('div');
-    srvCard.className = 'na-card';
+    srvCard.className = 'na-stat';
     srvCard.style.marginBottom = '12px';
     const srvLabel = document.createElement('div');
-    srvLabel.className = 'na-card-k';
-    srvLabel.textContent = 'APK Server Connection (Optional for AI & Web Browser)';
+    srvLabel.className = 'na-stat-k';
+    srvLabel.textContent = isNativeApk()
+      ? 'APK Backend Connection (For AI & Cloud Browser)'
+      : 'Downloaded App Backend Connection (For AI & Cloud Browser)';
     const srvRow = document.createElement('form');
     srvRow.style.display = 'flex';
     srvRow.style.gap = '8px';
     srvRow.style.marginTop = '8px';
     const srvInput = document.createElement('input');
     srvInput.type = 'url';
-    srvInput.className = 'na-input';
+    srvInput.className = 'nh-input';
+    srvInput.style.flex = '1';
     srvInput.style.minHeight = '38px';
     srvInput.style.padding = '0 10px';
     srvInput.placeholder = 'https://your-nexus-server.run.app';
     srvInput.value = getConfiguredServerUrl();
+    srvInputEl = srvInput;
     const srvSave = document.createElement('button');
     srvSave.type = 'submit';
     srvSave.className = 'nh-btn nh-btn-primary';
     srvSave.style.minHeight = '38px';
     srvSave.style.padding = '0 12px';
-    srvSave.textContent = 'Save';
+    srvSave.textContent = 'Connect';
     srvRow.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const saved = setConfiguredServerUrl(srvInput.value);
       srvInput.value = saved;
-      opts.onToast(saved ? `Connected server: ${saved}` : 'Cleared server URL (offline mode)');
-      void refreshSnapshotCards();
+      opts.onToast(saved ? `Testing server: ${saved}` : 'Cleared custom URL — probing defaults');
+      void refreshSnapshotCards(true);
     });
     srvRow.appendChild(srvInput);
     srvRow.appendChild(srvSave);
+
+    const srvStatus = document.createElement('div');
+    srvStatus.className = 'na-stat-s';
+    srvStatus.style.marginTop = '6px';
+    srvStatus.textContent = 'Checking backend connection...';
+    srvStatusEl = srvStatus;
+
     srvCard.appendChild(srvLabel);
     srvCard.appendChild(srvRow);
+    srvCard.appendChild(srvStatus);
     inner.appendChild(srvCard);
   }
 
@@ -574,7 +592,14 @@ export function renderAiAnalystPage(
   function renderCards(snap: Awaited<ReturnType<typeof collectFullPlayerSnapshot>>): void {
     cardsGrid.innerHTML = '';
     const srv = lastServerInfo?.server;
-    const ffmpegOk = srv ? (srv.ffmpegBinaryReady ? 'FFmpeg Ready' : 'FFmpeg Missing') : 'Checking...';
+    const probeDiag = getLastServerProbeDiagnostic();
+    const ffmpegOk = srv
+      ? srv.ffmpegBinaryReady
+        ? 'FFmpeg Ready'
+        : 'FFmpeg Missing'
+      : probeDiag && !probeDiag.ok
+      ? 'Local WASM Only'
+      : 'Checking...';
     const items = [
       {
         k: 'Audio Player',
@@ -619,17 +644,23 @@ export function renderAiAnalystPage(
   function renderFeed(): void {
     feed.innerHTML = '';
     if (chatMessages.length === 0) {
+      const probeDiag = getLastServerProbeDiagnostic();
       const card = document.createElement('div');
       card.className = 'na-msg';
       const h = document.createElement('div');
       h.className = 'na-msg-h';
-      h.textContent = 'Ready to inspect NEXUS #1';
+      h.textContent = probeDiag && !probeDiag.ok ? 'Backend Connection Needed for Cloud AI' : 'Ready to inspect NEXUS #1';
       const p = document.createElement('div');
       p.className = 'na-msg-p';
-      p.textContent =
-        lastServerInfo && !lastServerInfo.configured
-          ? 'Tap "Analyze Everything" once your free Gemini API key is saved in Settings > Secrets, and NEXUS AI will inspect your audio engine, MKV/EAC3 pipeline, library, Brave/Google browsers, and recent events.'
-          : 'Tap "Analyze Everything — What\'s Up?" or ask a question below to inspect your live player health, codecs, browser sessions, storage, and any warnings.';
+      if (probeDiag && !probeDiag.ok) {
+        p.textContent = probeDiag.detail;
+      } else if (lastServerInfo && !lastServerInfo.configured) {
+        p.textContent =
+          'Tap "Analyze Everything" once your free Gemini API key is saved in Settings > Secrets, and NEXUS AI will inspect your audio engine, MKV/EAC3 pipeline, library, Brave/Google browsers, and recent events.';
+      } else {
+        p.textContent =
+          'Tap "Analyze Everything — What\'s Up?" or ask a question below to inspect your live player health, codecs, browser sessions, storage, and any warnings.';
+      }
       card.appendChild(h);
       card.appendChild(p);
       feed.appendChild(card);
@@ -651,17 +682,33 @@ export function renderAiAnalystPage(
     scroll.scrollTop = scroll.scrollHeight;
   }
 
-  async function refreshSnapshotCards(): Promise<Awaited<ReturnType<typeof collectFullPlayerSnapshot>>> {
+  async function refreshSnapshotCards(forceReprobe = false): Promise<Awaited<ReturnType<typeof collectFullPlayerSnapshot>>> {
+    lastServerInfo = null;
+    if (isExternalAppContext()) {
+      const diag = await probeWorkingServerUrl(forceReprobe);
+      if (srvStatusEl && modalRootEl.isConnected) {
+        srvStatusEl.textContent = diag.ok ? diag.detail : `Disconnected · ${diag.detail}`;
+      }
+      if (srvInputEl && diag.ok && diag.url) {
+        srvInputEl.value = diag.url;
+      }
+    }
     try {
-      const statusRes = await fetch('/api/ai/status');
-      if (statusRes.ok) {
+      const statusRes = await fetch('/api/ai/status', {
+        headers: { Accept: 'application/json' },
+      });
+      const ct = (statusRes.headers.get('content-type') || '').toLowerCase();
+      if (statusRes.ok && ct.includes('application/json')) {
         lastServerInfo = await statusRes.json();
       }
     } catch {
       // ignore offline
     }
     const snap = await collectFullPlayerSnapshot(opts.getSnapshot());
-    if (modalRootEl.isConnected) renderCards(snap);
+    if (modalRootEl.isConnected) {
+      renderCards(snap);
+      if (chatMessages.length === 0) renderFeed();
+    }
     return snap;
   }
 
@@ -681,6 +728,16 @@ export function renderAiAnalystPage(
     renderFeed();
 
     try {
+      if (isExternalAppContext()) {
+        const probe = await probeWorkingServerUrl(false);
+        if (srvStatusEl && modalRootEl.isConnected) {
+          srvStatusEl.textContent = probe.ok ? probe.detail : `Disconnected · ${probe.detail}`;
+        }
+        if (!probe.ok) {
+          throw new Error(probe.detail);
+        }
+      }
+
       const snap = await collectFullPlayerSnapshot(opts.getSnapshot());
       renderCards(snap);
 
@@ -695,15 +752,28 @@ export function renderAiAnalystPage(
         }),
       });
 
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error((errData as { error?: string }).error || `Request failed (${res.status})`);
+        let errMessage = '';
+        if (contentType.includes('application/json')) {
+          const errData = (await res.json().catch(() => ({}))) as { error?: string };
+          errMessage = errData.error || '';
+        }
+        throw new Error(errMessage || `Request failed (${res.status})`);
       }
 
-      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('text/html')) {
+        throw new Error(
+          'Received a webpage instead of the NEXUS AI server response. Make sure the app is Published in AI Studio or check the Server Connection URL above.',
+        );
+      }
+
       if (!contentType.includes('text/event-stream') || !res.body) {
-        const data = await res.json().catch(() => ({}));
-        modelMsg.text = (data as { text?: string }).text || 'No response received.';
+        const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+        if (data.error) throw new Error(data.error);
+        if (!data.text) throw new Error('No response received from the AI server.');
+        modelMsg.text = data.text;
         renderFeed();
         return;
       }
@@ -748,7 +818,12 @@ export function renderAiAnalystPage(
         if (modalRootEl.isConnected) renderFeed();
       }
     } catch (err) {
-      modelMsg.text = err instanceof Error ? err.message : 'Unable to reach NEXUS AI.';
+      const probe = getLastServerProbeDiagnostic();
+      const rawMsg = err instanceof Error ? err.message : 'Unable to reach NEXUS AI.';
+      modelMsg.text =
+        /failed to fetch|load failed|networkerror/i.test(rawMsg) && probe && !probe.ok
+          ? probe.detail
+          : rawMsg;
       modelMsg.isError = true;
       if (modalRootEl.isConnected) renderFeed();
     } finally {
@@ -766,7 +841,7 @@ export function renderAiAnalystPage(
   });
 
   refreshBtn.addEventListener('click', () => {
-    void refreshSnapshotCards().then(() => opts.onToast('Diagnostics refreshed'));
+    void refreshSnapshotCards(true).then(() => opts.onToast('Diagnostics refreshed'));
   });
 
   inputForm.addEventListener('submit', (e) => {
@@ -778,5 +853,5 @@ export function renderAiAnalystPage(
   });
 
   renderFeed();
-  void refreshSnapshotCards();
+  void refreshSnapshotCards(false);
 }

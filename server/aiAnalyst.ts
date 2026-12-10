@@ -4,7 +4,7 @@ import fs from 'fs';
 import { getBrowserDiagnosticsSummary } from './browserEngine.ts';
 
 const PRIMARY_MODEL = 'gemini-4-hydrogen';
-const FALLBACK_FREE_MODEL = 'gemini-3.1-flash-lite';
+const FALLBACK_FREE_MODEL = 'gemini-3.5-flash-lite';
 
 function createGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -77,6 +77,12 @@ function formatGeminiError(err: unknown): { status: number; message: string } {
     return {
       status: 429,
       message: 'Free Gemini quota limit reached right now. Wait a few seconds and try again, or verify your key in Settings > Secrets.',
+    };
+  }
+  if (/NOT_FOUND|404/i.test(raw)) {
+    return {
+      status: 502,
+      message: 'Requested Gemini model is unavailable right now. Please try again.',
     };
   }
   if (isTransientDemandError(err)) {
