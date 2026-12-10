@@ -165,6 +165,7 @@ async function startServer() {
   });
 
   const ffmpegDir = resolvePublicFile('ffmpeg');
+  let rawWasmCache: Buffer | null = null;
   if (ffmpegDir) {
     app.get('/ffmpeg/:fileName', (req, res) => {
       const clean = path.basename(String(req.params.fileName || ''));
@@ -172,22 +173,31 @@ async function startServer() {
         res.status(404).end();
         return;
       }
-      let target = path.join(ffmpegDir, clean);
-      if (!fs.existsSync(target) && clean === 'ffmpeg-core.wasm') {
-        const partA = path.join(ffmpegDir, 'ffmpeg-core.wasm.aa');
-        const partB = path.join(ffmpegDir, 'ffmpeg-core.wasm.ab');
-        if (fs.existsSync(partA) && fs.existsSync(partB)) {
-          try {
-            const bufA = fs.readFileSync(partA);
-            const bufB = fs.readFileSync(partB);
-            fs.writeFileSync(target, Buffer.concat([bufA, bufB]));
-          } catch {}
+      const target = path.join(ffmpegDir, clean);
+      let fileBuf: Buffer | null = null;
+
+      if (fs.existsSync(target)) {
+        fileBuf = fs.readFileSync(target);
+      } else if (clean === 'ffmpeg-core.wasm') {
+        if (!rawWasmCache) {
+          const partNames = fs
+            .readdirSync(ffmpegDir)
+            .filter((name) => /^ffmpeg-core\.wasm\.[a-z]{2}$/.test(name))
+            .sort();
+          if (partNames.length > 0) {
+            rawWasmCache = Buffer.concat(
+              partNames.map((name) => fs.readFileSync(path.join(ffmpegDir, name))),
+            );
+          }
         }
+        fileBuf = rawWasmCache;
       }
-      if (!fs.existsSync(target)) {
+
+      if (!fileBuf) {
         res.status(404).end();
         return;
       }
+
       res.setHeader('Cache-Control', 'public, max-age=86400');
       res.setHeader(
         'Content-Type',
@@ -197,7 +207,7 @@ async function startServer() {
       if (/\bgzip\b/i.test(acceptEnc)) {
         let gz = compressedFfmpegCache.get(target);
         if (!gz) {
-          gz = zlib.gzipSync(fs.readFileSync(target), { level: 6 });
+          gz = zlib.gzipSync(fileBuf, { level: 6 });
           compressedFfmpegCache.set(target, gz);
         }
         res.setHeader('Content-Encoding', 'gzip');
@@ -206,7 +216,8 @@ async function startServer() {
         res.send(gz);
         return;
       }
-      res.sendFile(target);
+      res.setHeader('Content-Length', String(fileBuf.length));
+      res.send(fileBuf);
     });
   }
 

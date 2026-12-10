@@ -1,6 +1,12 @@
 import { installApkFetchBridge, resolveApiUrl } from './apkBridge';
 import { initNexusQuickHub } from './nexusQuickHub';
-import { setupMediaSessionSync, clearMediaSession } from './nexusMediaSession';
+import {
+  clearMediaSession,
+  getDefaultBatmanCoverDataUrl,
+  preloadDefaultBatmanCover,
+  setupMediaSessionSync,
+  updateMediaSessionPosition,
+} from './nexusMediaSession';
 
 installApkFetchBridge();
 
@@ -1371,19 +1377,7 @@ export async function decodeOrStreamVideo(
   return null;
 }
 
-let activeMediaSyncCleanup: (() => void) | null = null;
-
-export function syncActiveMediaSession(opts: {
-  title: string;
-  artist?: string;
-  album?: string;
-  duration?: number;
-  currentTime?: number;
-  paused?: boolean;
-  onPlay?: () => void;
-  onPause?: () => void;
-  onSeek?: (t: number) => void;
-}) {
+export function syncActiveMediaSession(opts: Parameters<typeof setupMediaSessionSync>[0]) {
   setupMediaSessionSync(opts);
 }
 
@@ -1391,31 +1385,7 @@ export function attachGlobalBridge() {
   if (typeof window === 'undefined') return;
   installGlobalAudioUnlock();
   initNexusQuickHub();
-
-  const handleGlobalMediaHook = () => {
-    // Watch active audio or video element for MediaSession sync
-    const v = document.querySelector('video, audio') as HTMLMediaElement | null;
-    if (v && !v.paused) {
-      setupMediaSessionSync({
-        title: document.title || 'NEXUS #1 Media',
-        duration: v.duration,
-        currentTime: v.currentTime,
-        paused: v.paused,
-        onPlay: () => v.play().catch(() => {}),
-        onPause: () => v.pause(),
-        onSeek: (t) => {
-          try {
-            v.currentTime = t;
-          } catch {}
-        },
-      });
-    }
-  };
-
-  if (!activeMediaSyncCleanup) {
-    const timer = window.setInterval(handleGlobalMediaHook, 1000);
-    activeMediaSyncCleanup = () => window.clearInterval(timer);
-  }
+  preloadDefaultBatmanCover();
 
   (window as unknown as Record<string, unknown>).__KURODECK_VIDEO_BRIDGE__ = {
     isMkvOrComplexVideo,
@@ -1431,6 +1401,9 @@ export function attachGlobalBridge() {
     registerAudioContext,
     decodeOrStreamVideo,
     syncActiveMediaSession,
+    updateMediaSessionPosition,
+    clearMediaSession,
+    getDefaultCoverDataUrl: getDefaultBatmanCoverDataUrl,
   };
 }
 
