@@ -37,8 +37,10 @@ function patchManifest() {
     'android.permission.ACCESS_NETWORK_STATE',
     'android.permission.READ_MEDIA_AUDIO',
     'android.permission.READ_MEDIA_VIDEO',
+    'android.permission.READ_MEDIA_IMAGES',
     'android.permission.READ_EXTERNAL_STORAGE',
     'android.permission.WRITE_EXTERNAL_STORAGE',
+    'android.permission.MANAGE_EXTERNAL_STORAGE',
     'android.permission.WAKE_LOCK',
     'android.permission.FOREGROUND_SERVICE',
     'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
@@ -290,6 +292,12 @@ public class MediaNotificationService extends Service {
     public static final String ACTION_NEXT = "${pkgName}.MEDIA_NEXT";
     public static final String ACTION_STOP = "${pkgName}.MEDIA_STOP";
 
+    private static volatile String pendingArtworkBase64 = null;
+
+    public static void setPendingArtwork(String artworkBase64) {
+        pendingArtworkBase64 = artworkBase64;
+    }
+
     private MediaSession mediaSession;
     private NotificationManager notificationManager;
     private Bitmap defaultCoverBitmap;
@@ -483,7 +491,10 @@ public class MediaNotificationService extends Service {
             currentPositionMs = Math.max(0L, intent.getLongExtra("positionMs", 0L));
             currentRate = intent.getFloatExtra("playbackRate", 1.0f);
 
-            String art = intent.getStringExtra("artworkBase64");
+            String art = pendingArtworkBase64;
+            if (art == null && intent.hasExtra("artworkBase64")) {
+                art = intent.getStringExtra("artworkBase64");
+            }
             currentArtBitmap = decodeArtwork(art);
             if (currentArtBitmap == null) currentArtBitmap = defaultCoverBitmap;
 
@@ -635,7 +646,7 @@ public class MediaNotificationService extends Service {
             .setContentText(currentArtist)
             .setSubText(currentAlbum)
             .setContentIntent(makeLaunchPendingIntent())
-            .setDeleteIntent(makeActionPendingIntent(ACTION_STOP, 106))
+            .setDeleteIntent(makeActionPendingIntent(ACTION_CLEAR_MEDIA, 106))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -793,8 +804,19 @@ public class MediaNotificationPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void updateMedia(PluginCall call) {
+    public void requestNotificationPermission(PluginCall call) {
         ensureNotificationPermissionIfNeeded();
+        JSObject res = new JSObject();
+        boolean granted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+            getContext(),
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED;
+        res.put("granted", granted);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void updateMedia(PluginCall call) {
         Context ctx = getContext();
         Intent i = new Intent(ctx, MediaNotificationService.class);
         i.setAction(MediaNotificationService.ACTION_UPDATE_MEDIA);
@@ -810,9 +832,8 @@ public class MediaNotificationPlugin extends Plugin {
         i.putExtra("positionMs", pos != null ? pos.longValue() : 0L);
         i.putExtra("playbackRate", rate != null ? rate.floatValue() : 1.0f);
         String art = call.getString("artworkBase64", null);
-        if (art != null) {
-            i.putExtra("artworkBase64", art);
-        }
+        MediaNotificationService.setPendingArtwork(art);
+        i.putExtra("hasPendingArt", art != null && !art.isEmpty());
         try {
             ContextCompat.startForegroundService(ctx, i);
         } catch (Throwable ignored) {}
@@ -981,18 +1002,776 @@ public class MediaNotificationPlugin extends Plugin {
 }
 `;
 
+  const internalStorageJava = `package ${pkgName};
+
+import android.Manifest;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.util.Base64;
+import android.view.WindowManager;
+import android.webkit.MimeTypeMap;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@CapacitorPlugin(
+    name = "InternalStorage",
+    permissions = {
+        @Permission(alias = "audio", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
+        @Permission(alias = "images", strings = { Manifest.permission.READ_MEDIA_IMAGES }),
+        @Permission(
+            alias = "legacy",
+            strings = {
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            }
+        )
+    }
+)
+public class InternalStoragePlugin extends Plugin {
+    private static final ExecutorService SCAN_EXEC = Executors.newSingleThreadExecutor();
+    private static final ExecutorService META_EXEC = Executors.newFixedThreadPool(2);
+    private static final Map<String, File> WRITE_SESSIONS = new HashMap<>();
+
+    private static final Set<String> AUDIO_EXTS = new HashSet<>(Arrays.asList(
+        "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma", "alac", "aiff", "aif",
+        "amr", "mid", "midi", "mka", "3ga", "caf", "mp2", "ac3", "eac3", "dts", "weba"
+    ));
+    private static final Set<String> VIDEO_EXTS = new HashSet<>(Arrays.asList(
+        "mp4", "mkv", "webm", "mov", "avi", "m4v", "ts", "m2ts", "mts", "flv", "wmv",
+        "3gp", "mpg", "mpeg", "vob", "ogv", "rmvb", "divx", "xvid", "hevc"
+    ));
+    private static final Set<String> PDF_EXTS = new HashSet<>(Arrays.asList("pdf"));
+    private static final Set<String> IMAGE_EXTS = new HashSet<>(Arrays.asList(
+        "jpg", "jpeg", "png", "webp", "gif", "bmp"
+    ));
+    private static final Set<String> SUB_EXTS = new HashSet<>(Arrays.asList(
+        "srt", "vtt", "ass", "ssa"
+    ));
+
+    private boolean hasBasicAudioPermission() {
+        if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
+            return true;
+        }
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= 33) {
+            return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+        }
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE)
+            == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean hasAllFilesPermission() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            return Environment.isExternalStorageManager();
+        }
+        return hasBasicAudioPermission();
+    }
+
+    private JSObject buildPermissionStatus() {
+        JSObject res = new JSObject();
+        res.put("granted", hasBasicAudioPermission());
+        res.put("allFilesGranted", hasAllFilesPermission());
+        res.put("overlayGranted", Settings.canDrawOverlays(getContext()));
+        return res;
+    }
+
+    @PluginMethod
+    public void checkPermissions(PluginCall call) {
+        call.resolve(buildPermissionStatus());
+    }
+
+    @PluginMethod
+    public void requestAllStoragePermissions(PluginCall call) {
+        boolean openAllFiles = Boolean.TRUE.equals(call.getBoolean("openAllFilesSettings", true));
+        if (!hasBasicAudioPermission()) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                requestPermissionForAliases(new String[] { "audio", "images" }, call, "onStoragePermsResult");
+            } else {
+                requestPermissionForAlias("legacy", call, "onStoragePermsResult");
+            }
+            return;
+        }
+        if (openAllFiles && Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                i.setData(Uri.parse("package:" + getContext().getPackageName()));
+                getActivity().startActivity(i);
+            } catch (Throwable t) {
+                try {
+                    getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                } catch (Throwable ignored) {}
+            }
+        }
+        call.resolve(buildPermissionStatus());
+    }
+
+    @PermissionCallback
+    private void onStoragePermsResult(PluginCall call) {
+        call.resolve(buildPermissionStatus());
+    }
+
+    @PluginMethod
+    public void requestOverlayPermission(PluginCall call) {
+        if (!Settings.canDrawOverlays(getContext())) {
+            try {
+                Intent i = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getContext().getPackageName())
+                );
+                getActivity().startActivity(i);
+            } catch (Throwable ignored) {}
+        }
+        JSObject res = new JSObject();
+        res.put("overlayGranted", Settings.canDrawOverlays(getContext()));
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void requestHardwareAcceleration(PluginCall call) {
+        final boolean keepScreenOn = Boolean.TRUE.equals(call.getBoolean("keepScreenOn", false));
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(() -> {
+                try {
+                    if (keepScreenOn) {
+                        getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } else {
+                        getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    }
+                } catch (Throwable ignored) {}
+            });
+        }
+        JSArray decoders4K = new JSArray();
+        try {
+            MediaCodecList list = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+            for (MediaCodecInfo info : list.getCodecInfos()) {
+                if (info.isEncoder()) continue;
+                String name = info.getName();
+                String low = name.toLowerCase(Locale.US);
+                if (low.contains("hevc") || low.contains("h265") || low.contains("av1")) {
+                    decoders4K.put(name);
+                }
+            }
+        } catch (Throwable ignored) {}
+        JSObject res = new JSObject();
+        res.put("requested", true);
+        res.put("windowHardwareAccelerated", true);
+        res.put("webViewHardwareAccelerated", true);
+        res.put("layerTypeHardware", true);
+        res.put("keepScreenOnApplied", keepScreenOn);
+        res.put("supports4kHardwareDecoding", decoders4K.length() > 0);
+        res.put("decoders4K", decoders4K);
+        res.put("preferredDecoder", decoders4K.length() > 0 ? decoders4K.optString(0, "") : "");
+        call.resolve(res);
+    }
+
+    private static String fileExt(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot >= 0 ? name.substring(dot + 1).toLowerCase(Locale.US) : "";
+    }
+
+    private static boolean isSupportedExtension(String ext, boolean includeVideos) {
+        if (AUDIO_EXTS.contains(ext) || PDF_EXTS.contains(ext) || IMAGE_EXTS.contains(ext) || SUB_EXTS.contains(ext)) {
+            return true;
+        }
+        return includeVideos && VIDEO_EXTS.contains(ext);
+    }
+
+    private static String guessMime(String name, String fallbackMime) {
+        String ext = fileExt(name);
+        if (!ext.isEmpty()) {
+            String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (m != null && !m.isEmpty()) return m;
+        }
+        return fallbackMime != null ? fallbackMime : "";
+    }
+
+    private static boolean shouldSkipPath(String absPath, String rootPath) {
+        String rel = absPath.startsWith(rootPath) ? absPath.substring(rootPath.length()) : absPath;
+        if (rel.startsWith("/")) rel = rel.substring(1);
+        String[] parts = rel.split("/");
+        for (int i = 0; i < parts.length; i++) {
+            String p = parts[i];
+            if (p.isEmpty()) continue;
+            if (p.startsWith(".")) return true;
+            if (i == 0 && "Android".equals(p)) return true;
+        }
+        return false;
+    }
+
+    private void walkDirectory(
+        File dir,
+        String rootPath,
+        boolean includeVideos,
+        Map<String, JSObject> filesByPath,
+        Set<String> foldersSet
+    ) {
+        if (dir == null || !dir.isDirectory() || !dir.canRead()) return;
+        String dirAbs = dir.getAbsolutePath();
+        if (!dirAbs.equals(rootPath) && shouldSkipPath(dirAbs, rootPath)) return;
+
+        File[] children = dir.listFiles();
+        if (children == null) return;
+
+        for (File f : children) {
+            String abs = f.getAbsolutePath();
+            if (shouldSkipPath(abs, rootPath)) continue;
+            if (f.isDirectory()) {
+                String relDir = abs.startsWith(rootPath + "/") ? abs.substring(rootPath.length() + 1) : f.getName();
+                if (!relDir.isEmpty()) foldersSet.add(relDir);
+                walkDirectory(f, rootPath, includeVideos, filesByPath, foldersSet);
+            } else if (f.isFile()) {
+                String name = f.getName();
+                String ext = fileExt(name);
+                if (!isSupportedExtension(ext, includeVideos)) continue;
+                String rel = abs.startsWith(rootPath + "/") ? abs.substring(rootPath.length() + 1) : name;
+                int lastSlash = rel.lastIndexOf('/');
+                String folderPath = lastSlash > 0 ? rel.substring(0, lastSlash) : "";
+                if (!folderPath.isEmpty()) foldersSet.add(folderPath);
+
+                JSObject item = new JSObject();
+                item.put("name", name);
+                item.put("relativePath", rel);
+                item.put("folderPath", folderPath);
+                item.put("absolutePath", abs);
+                item.put("size", f.length());
+                item.put("lastModified", f.lastModified());
+                item.put("mimeType", guessMime(name, ""));
+                filesByPath.put(abs, item);
+            }
+        }
+    }
+
+    private void queryMediaStore(
+        Uri contentUri,
+        boolean isAudio,
+        String rootPath,
+        Map<String, JSObject> filesByPath,
+        Set<String> foldersSet
+    ) {
+        ContentResolver cr = getContext().getContentResolver();
+        String[] cols = isAudio
+            ? new String[] {
+                MediaStore.MediaColumns.DATA,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_MODIFIED,
+                MediaStore.MediaColumns.MIME_TYPE,
+                MediaStore.Audio.AudioColumns.DURATION
+            }
+            : new String[] {
+                MediaStore.MediaColumns.DATA,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_MODIFIED,
+                MediaStore.MediaColumns.MIME_TYPE,
+                MediaStore.Video.VideoColumns.DURATION,
+                MediaStore.Video.VideoColumns.WIDTH,
+                MediaStore.Video.VideoColumns.HEIGHT
+            };
+        try (Cursor c = cr.query(contentUri, cols, null, null, null)) {
+            if (c == null) return;
+            int idxPath = c.getColumnIndex(MediaStore.MediaColumns.DATA);
+            int idxName = c.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
+            int idxSize = c.getColumnIndex(MediaStore.MediaColumns.SIZE);
+            int idxMod = c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
+            int idxMime = c.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE);
+            int idxDur = c.getColumnIndex(isAudio ? MediaStore.Audio.AudioColumns.DURATION : MediaStore.Video.VideoColumns.DURATION);
+            int idxW = isAudio ? -1 : c.getColumnIndex(MediaStore.Video.VideoColumns.WIDTH);
+            int idxH = isAudio ? -1 : c.getColumnIndex(MediaStore.Video.VideoColumns.HEIGHT);
+
+            while (c.moveToNext()) {
+                String abs = idxPath >= 0 ? c.getString(idxPath) : null;
+                if (abs == null || abs.isEmpty()) continue;
+                File disk = new File(abs);
+                if (!disk.exists() || !disk.isFile()) continue;
+                if (shouldSkipPath(abs, rootPath)) continue;
+
+                String name = disk.getName();
+                if (name == null || name.isEmpty()) name = idxName >= 0 ? c.getString(idxName) : "track";
+                String rel = abs.startsWith(rootPath + "/") ? abs.substring(rootPath.length() + 1) : name;
+                int lastSlash = rel.lastIndexOf('/');
+                String folderPath = lastSlash > 0 ? rel.substring(0, lastSlash) : "";
+                if (!folderPath.isEmpty()) foldersSet.add(folderPath);
+
+                long size = disk.length() > 0 ? disk.length() : (idxSize >= 0 ? c.getLong(idxSize) : 0L);
+                long mod = disk.lastModified() > 0 ? disk.lastModified() : ((idxMod >= 0 ? c.getLong(idxMod) : 0L) * 1000L);
+                String mime = guessMime(name, idxMime >= 0 ? c.getString(idxMime) : "");
+
+                JSObject item = filesByPath.get(abs);
+                if (item == null) {
+                    item = new JSObject();
+                    item.put("name", name);
+                    item.put("relativePath", rel);
+                    item.put("folderPath", folderPath);
+                    item.put("absolutePath", abs);
+                    item.put("size", size);
+                    item.put("lastModified", mod);
+                    item.put("mimeType", mime);
+                    filesByPath.put(abs, item);
+                }
+                if (idxDur >= 0) {
+                    long durMs = c.getLong(idxDur);
+                    if (durMs > 0) item.put("durationSec", durMs / 1000.0);
+                }
+                if (!isAudio && idxW >= 0 && idxH >= 0) {
+                    int vw = c.getInt(idxW);
+                    int vh = c.getInt(idxH);
+                    if (vw > 0 && vh > 0) {
+                        item.put("videoWidth", vw);
+                        item.put("videoHeight", vh);
+                        item.put("is4k", Math.max(vw, vh) >= 3800 || Math.min(vw, vh) >= 2100);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    @PluginMethod
+    public void scanInternalStorage(PluginCall call) {
+        final boolean includeVideos = Boolean.TRUE.equals(call.getBoolean("includeVideos", false));
+        SCAN_EXEC.execute(() -> {
+            boolean permitted = hasBasicAudioPermission();
+            if (!permitted) {
+                JSObject denied = new JSObject();
+                denied.put("rootName", "Internal Storage");
+                denied.put("permissionGranted", false);
+                denied.put("files", new JSArray());
+                denied.put("folders", new JSArray());
+                call.resolve(denied);
+                return;
+            }
+            File rootDir = Environment.getExternalStorageDirectory();
+            String rootPath = rootDir != null ? rootDir.getAbsolutePath() : "/storage/emulated/0";
+            Map<String, JSObject> filesByPath = new LinkedHashMap<>();
+            Set<String> foldersSet = new HashSet<>();
+
+            if (rootDir != null && rootDir.exists()) {
+                walkDirectory(rootDir, rootPath, includeVideos, filesByPath, foldersSet);
+            }
+            queryMediaStore(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, rootPath, filesByPath, foldersSet);
+            if (includeVideos) {
+                queryMediaStore(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, false, rootPath, filesByPath, foldersSet);
+            }
+
+            JSArray filesArr = new JSArray();
+            for (JSObject item : filesByPath.values()) {
+                filesArr.put(item);
+            }
+            JSArray foldersArr = new JSArray();
+            for (String f : foldersSet) {
+                foldersArr.put(f);
+            }
+
+            JSObject res = new JSObject();
+            res.put("rootName", "Internal Storage");
+            res.put("permissionGranted", true);
+            res.put("files", filesArr);
+            res.put("folders", foldersArr);
+            call.resolve(res);
+        });
+    }
+
+    private String encodeArtworkDataUrl(byte[] embedded) {
+        if (embedded == null || embedded.length == 0) return null;
+        try {
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(embedded, 0, embedded.length, opts);
+            int maxDim = Math.max(opts.outWidth, opts.outHeight);
+            if (maxDim > 640 || embedded.length > 262144) {
+                opts.inJustDecodeBounds = false;
+                opts.inSampleSize = maxDim > 640 ? Math.max(1, maxDim / 640) : 1;
+                Bitmap bmp = BitmapFactory.decodeByteArray(embedded, 0, embedded.length, opts);
+                if (bmp != null) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 85, out);
+                    bmp.recycle();
+                    return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                }
+            }
+            String mime = opts.outMimeType != null && opts.outMimeType.startsWith("image/") ? opts.outMimeType : "image/jpeg";
+            return "data:" + mime + ";base64," + Base64.encodeToString(embedded, Base64.NO_WRAP);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    @PluginMethod
+    public void getAudioMetadata(PluginCall call) {
+        final String absPath = call.getString("absolutePath", "");
+        if (absPath == null || absPath.isEmpty()) {
+            call.resolve(new JSObject());
+            return;
+        }
+        META_EXEC.execute(() -> {
+            MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+            java.io.FileInputStream fis = null;
+            JSObject res = new JSObject();
+            try {
+                try {
+                    mmr.setDataSource(absPath);
+                } catch (Throwable directErr) {
+                    fis = new java.io.FileInputStream(absPath);
+                    mmr.setDataSource(fis.getFD());
+                }
+                String title = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
+                String artist = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
+                if (artist == null || artist.trim().isEmpty()) {
+                    artist = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST);
+                }
+                String album = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
+                String genre = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE);
+                String yearStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR);
+                String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+
+                if (title != null && !title.trim().isEmpty()) res.put("title", title.trim());
+                if (artist != null && !artist.trim().isEmpty()) res.put("artist", artist.trim());
+                if (album != null && !album.trim().isEmpty()) res.put("album", album.trim());
+                if (genre != null && !genre.trim().isEmpty()) res.put("genre", genre.trim());
+                if (yearStr != null && !yearStr.trim().isEmpty()) {
+                    try {
+                        String digits = yearStr.replaceAll("[^0-9]", "");
+                        if (digits.length() >= 4) res.put("year", Integer.parseInt(digits.substring(0, 4)));
+                    } catch (Throwable ignored) {}
+                }
+                if (durStr != null && !durStr.isEmpty()) {
+                    try {
+                        long ms = Long.parseLong(durStr.trim());
+                        if (ms > 0) res.put("durationSec", ms / 1000.0);
+                    } catch (Throwable ignored) {}
+                }
+                String artUrl = encodeArtworkDataUrl(mmr.getEmbeddedPicture());
+                if (artUrl != null) res.put("artworkDataUrl", artUrl);
+            } catch (Throwable ignored) {
+            } finally {
+                try { if (fis != null) fis.close(); } catch (Throwable ignored) {}
+                try { mmr.release(); } catch (Throwable ignored) {}
+            }
+            call.resolve(res);
+        });
+    }
+
+    @PluginMethod
+    public void getVideoMetadata(PluginCall call) {
+        final String absPath = call.getString("absolutePath", "");
+        final boolean skipThumb = Boolean.TRUE.equals(call.getBoolean("skipThumbnail", false));
+        if (absPath == null || absPath.isEmpty()) {
+            call.resolve(new JSObject());
+            return;
+        }
+        META_EXEC.execute(() -> {
+            MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+            java.io.FileInputStream fis = null;
+            JSObject res = new JSObject();
+            try {
+                try {
+                    mmr.setDataSource(absPath);
+                } catch (Throwable directErr) {
+                    fis = new java.io.FileInputStream(absPath);
+                    mmr.setDataSource(fis.getFD());
+                }
+                String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                String wStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+                String hStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+                if (durStr != null) {
+                    long ms = Long.parseLong(durStr.trim());
+                    if (ms > 0) res.put("durationSec", ms / 1000.0);
+                }
+                if (wStr != null) res.put("videoWidth", Integer.parseInt(wStr.trim()));
+                if (hStr != null) res.put("videoHeight", Integer.parseInt(hStr.trim()));
+                if (!skipThumb) {
+                    Bitmap frame = mmr.getFrameAtTime(1500000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    if (frame != null) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        frame.compress(Bitmap.CompressFormat.JPEG, 82, out);
+                        frame.recycle();
+                        res.put("artworkDataUrl", "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP));
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                try { if (fis != null) fis.close(); } catch (Throwable ignored) {}
+                try { mmr.release(); } catch (Throwable ignored) {}
+            }
+            call.resolve(res);
+        });
+    }
+
+    @PluginMethod
+    public void deleteFileAtPath(PluginCall call) {
+        String abs = call.getString("absolutePath", "");
+        boolean deleted = false;
+        if (abs != null && !abs.isEmpty()) {
+            try { deleted = new File(abs).delete(); } catch (Throwable ignored) {}
+        }
+        JSObject res = new JSObject();
+        res.put("deleted", deleted);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void renameFileAtPath(PluginCall call) {
+        String abs = call.getString("absolutePath", "");
+        String newName = call.getString("newName", "");
+        boolean renamed = false;
+        if (abs != null && !abs.isEmpty() && newName != null && !newName.trim().isEmpty()) {
+            try {
+                File src = new File(abs);
+                File dst = new File(src.getParentFile(), newName.trim());
+                renamed = src.renameTo(dst);
+            } catch (Throwable ignored) {}
+        }
+        JSObject res = new JSObject();
+        res.put("renamed", renamed);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void createFolderAtPath(PluginCall call) {
+        String parentRel = call.getString("parentRelativePath", "");
+        String folderName = call.getString("folderName", "");
+        boolean created = false;
+        if (folderName != null && !folderName.trim().isEmpty()) {
+            try {
+                File root = Environment.getExternalStorageDirectory();
+                File parent = (parentRel == null || parentRel.isEmpty()) ? root : new File(root, parentRel);
+                File target = new File(parent, folderName.trim());
+                created = target.exists() || target.mkdirs();
+            } catch (Throwable ignored) {}
+        }
+        JSObject res = new JSObject();
+        res.put("created", created);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void saveTextFileToDownloads(PluginCall call) {
+        String fileName = call.getString("fileName", "backup.json");
+        String content = call.getString("content", "");
+        String mimeType = call.getString("mimeType", "application/json");
+        JSObject res = new JSObject();
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                cv.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri != null) {
+                    try (OutputStream os = getContext().getContentResolver().openOutputStream(uri)) {
+                        if (os != null) os.write(content.getBytes(StandardCharsets.UTF_8));
+                    }
+                    res.put("saved", true);
+                    res.put("location", "Downloads/" + fileName);
+                    call.resolve(res);
+                    return;
+                }
+            }
+            File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (dl != null && (dl.exists() || dl.mkdirs())) {
+                File out = new File(dl, fileName);
+                try (FileOutputStream fos = new FileOutputStream(out)) {
+                    fos.write(content.getBytes(StandardCharsets.UTF_8));
+                }
+                res.put("saved", true);
+                res.put("location", out.getAbsolutePath());
+                call.resolve(res);
+                return;
+            }
+        } catch (Throwable ignored) {}
+        res.put("saved", false);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void openVideoExternal(PluginCall call) {
+        String abs = call.getString("absolutePath", "");
+        JSObject res = new JSObject();
+        try {
+            File f = new File(abs);
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "video/*");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            res.put("opened", true);
+        } catch (Throwable ignored) {
+            res.put("opened", false);
+        }
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void beginNativeFileWrite(PluginCall call) {
+        String id = UUID.randomUUID().toString();
+        try {
+            File tmp = File.createTempFile("nxw_" + id, ".tmp", getContext().getCacheDir());
+            synchronized (WRITE_SESSIONS) {
+                WRITE_SESSIONS.put(id, tmp);
+            }
+            JSObject res = new JSObject();
+            res.put("sessionId", id);
+            call.resolve(res);
+        } catch (Throwable t) {
+            call.resolve(new JSObject());
+        }
+    }
+
+    @PluginMethod
+    public void appendNativeFileChunk(PluginCall call) {
+        String id = call.getString("sessionId", "");
+        String b64 = call.getString("base64Chunk", "");
+        File tmp;
+        synchronized (WRITE_SESSIONS) {
+            tmp = WRITE_SESSIONS.get(id);
+        }
+        boolean ok = false;
+        if (tmp != null && b64 != null) {
+            try (FileOutputStream fos = new FileOutputStream(tmp, true)) {
+                fos.write(Base64.decode(b64, Base64.DEFAULT));
+                ok = true;
+            } catch (Throwable ignored) {}
+        }
+        JSObject res = new JSObject();
+        res.put("ok", ok);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void commitNativeFileWritePreservingDate(PluginCall call) {
+        String id = call.getString("sessionId", "");
+        String abs = call.getString("absolutePath", "");
+        long preserveMs = call.getDouble("preserveLastModifiedMs", 0.0).longValue();
+        File tmp;
+        synchronized (WRITE_SESSIONS) {
+            tmp = WRITE_SESSIONS.remove(id);
+        }
+        JSObject res = new JSObject();
+        boolean written = false;
+        if (tmp != null && abs != null && !abs.isEmpty()) {
+            try {
+                File dest = new File(abs);
+                File bak = new File(abs + ".nxtmp");
+                if (tmp.renameTo(bak)) {
+                    if (bak.renameTo(dest)) {
+                        written = true;
+                    } else {
+                        bak.delete();
+                    }
+                }
+                if (written && preserveMs > 0L) {
+                    dest.setLastModified(preserveMs);
+                }
+                if (written) {
+                    res.put("size", dest.length());
+                    res.put("lastModified", dest.lastModified());
+                }
+            } catch (Throwable ignored) {}
+            if (tmp.exists()) tmp.delete();
+        }
+        res.put("written", written);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void cancelNativeFileWrite(PluginCall call) {
+        String id = call.getString("sessionId", "");
+        File tmp;
+        synchronized (WRITE_SESSIONS) {
+            tmp = WRITE_SESSIONS.remove(id);
+        }
+        if (tmp != null && tmp.exists()) tmp.delete();
+        call.resolve();
+    }
+}
+`;
+
   fs.writeFileSync(path.join(javaPkgDir, 'MediaNotificationService.java'), serviceJava, 'utf8');
   fs.writeFileSync(path.join(javaPkgDir, 'MediaNotificationPlugin.java'), pluginJava, 'utf8');
+  fs.writeFileSync(path.join(javaPkgDir, 'InternalStoragePlugin.java'), internalStorageJava, 'utf8');
 
-  if (!mainSrc.includes('registerPlugin(MediaNotificationPlugin.class)')) {
-    const updatedMain = mainSrc.replace(
+  let updatedMain = mainSrc;
+  if (!updatedMain.includes('import androidx.activity.OnBackPressedCallback;')) {
+    updatedMain = updatedMain.replace(
+      'import com.getcapacitor.BridgeActivity;',
+      'import androidx.activity.OnBackPressedCallback;\nimport com.getcapacitor.BridgeActivity;',
+    );
+  }
+  if (!updatedMain.includes('registerPlugin(InternalStoragePlugin.class)')) {
+    updatedMain = updatedMain.replace(
+      'super.onCreate(savedInstanceState);',
+      'registerPlugin(InternalStoragePlugin.class);\n        super.onCreate(savedInstanceState);',
+    );
+  }
+  if (!updatedMain.includes('registerPlugin(MediaNotificationPlugin.class)')) {
+    updatedMain = updatedMain.replace(
       'super.onCreate(savedInstanceState);',
       'registerPlugin(MediaNotificationPlugin.class);\n        super.onCreate(savedInstanceState);',
     );
+  }
+  if (!updatedMain.includes('__NEXUS_BACK_HANDLER__')) {
+    const backHook = [
+      'super.onCreate(savedInstanceState);',
+      '        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {',
+      '            @Override',
+      '            public void handleOnBackPressed() {',
+      '                if (bridge != null && bridge.getWebView() != null) {',
+      '                    bridge.getWebView().evaluateJavascript("(function(){try{return window.__NEXUS_BACK_HANDLER__&&window.__NEXUS_BACK_HANDLER__()?\'1\':\'0\'}catch(e){return \'0\'}})()", value -> {',
+      '                        if (!"\\"1\\"".equals(value) && !"1".equals(value)) {',
+      '                            runOnUiThread(() -> moveTaskToBack(true));',
+      '                        }',
+      '                    });',
+      '                    return;',
+      '                }',
+      '                moveTaskToBack(true);',
+      '            }',
+      '        });',
+    ].join('\n');
+    updatedMain = updatedMain.replace('super.onCreate(savedInstanceState);', backHook);
+  }
+  if (updatedMain !== mainSrc) {
     fs.writeFileSync(mainActivityFile, updatedMain, 'utf8');
   }
 
-  console.log(`Injected native MediaNotificationPlugin & MediaNotificationService in ${pkgName}.`);
+  console.log(`Injected InternalStoragePlugin, MediaNotificationPlugin & MediaNotificationService in ${pkgName}.`);
 }
 
 function patchGradle() {
@@ -1006,8 +1785,8 @@ function patchGradle() {
 
   let gradle = fs.readFileSync(buildGradlePath, 'utf8');
   gradle = gradle
-    .replace(/versionCode\s+\d+/, 'versionCode 2')
-    .replace(/versionName\s+"[^"]+"/, 'versionName "1.0.2"');
+    .replace(/versionCode\s+\d+/, 'versionCode 3')
+    .replace(/versionName\s+"[^"]+"/, 'versionName "1.0.3"');
 
   if (fs.existsSync(destKeystore) && !gradle.includes('nexus-debug.p12')) {
     const signingBlock = `
