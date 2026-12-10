@@ -172,7 +172,18 @@ async function startServer() {
         res.status(404).end();
         return;
       }
-      const target = path.join(ffmpegDir, clean);
+      let target = path.join(ffmpegDir, clean);
+      if (!fs.existsSync(target) && clean === 'ffmpeg-core.wasm') {
+        const partA = path.join(ffmpegDir, 'ffmpeg-core.wasm.aa');
+        const partB = path.join(ffmpegDir, 'ffmpeg-core.wasm.ab');
+        if (fs.existsSync(partA) && fs.existsSync(partB)) {
+          try {
+            const bufA = fs.readFileSync(partA);
+            const bufB = fs.readFileSync(partB);
+            fs.writeFileSync(target, Buffer.concat([bufA, bufB]));
+          } catch {}
+        }
+      }
       if (!fs.existsSync(target)) {
         res.status(404).end();
         return;

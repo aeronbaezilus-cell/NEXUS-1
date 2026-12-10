@@ -118,8 +118,8 @@ function patchGradle() {
   if (!fs.existsSync(buildGradlePath)) return;
   let gradle = fs.readFileSync(buildGradlePath, 'utf8');
   gradle = gradle
-    .replace(/versionCode\s+\d+/, 'versionCode 1')
-    .replace(/versionName\s+"[^"]+"/, 'versionName "1.0.0"');
+    .replace(/versionCode\s+\d+/, 'versionCode 2')
+    .replace(/versionName\s+"[^"]+"/, 'versionName "1.0.1"');
   fs.writeFileSync(buildGradlePath, gradle, 'utf8');
 }
 

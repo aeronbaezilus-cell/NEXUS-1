@@ -1,5 +1,6 @@
 import { installApkFetchBridge, resolveApiUrl } from './apkBridge';
 import { initNexusQuickHub } from './nexusQuickHub';
+import { setupMediaSessionSync, clearMediaSession } from './nexusMediaSession';
 
 installApkFetchBridge();
 
@@ -246,11 +247,6 @@ export function canBrowserPlayHevc(pixFmt?: string): boolean {
   return false;
 }
 
-/**
- * Chromium / Android Chrome can often demux MKV & HW-decode HEVC natively in <video>
- * while leaving EAC3 5.1 silent (which aE decodes in parallel!).
- * Only force pre-remux/MSE up front for browsers/containers that cannot open MKV at all.
- */
 export function canBrowserPlayMkvNatively(entry: VideoEntryLike): boolean {
   if (typeof document === 'undefined') return false;
   const lower = entry.name.toLowerCase();
@@ -1261,8 +1257,6 @@ export async function decodeOrStreamVideo(
     throw new Error('Could not read video file from storage.');
   }
 
-  // When the server decoder is available, handle files up to 1.5 GB natively with ffmpeg
-  // (fast HEVC/H.264 remux + EAC3->AAC stereo conversion, or real-time H.264/AAC MSE streaming).
   const serverReady = await checkServerVideoAvailable();
   if (serverReady && file.size <= SERVER_MAX_FILE_BYTES) {
     const { sessionId, probe } = await uploadToServerSession(
@@ -1360,7 +1354,6 @@ export async function decodeOrStreamVideo(
     }
   }
 
-  // Local / Standalone / Large-File (>150MB) Segmented WASM MSE (zero server upload!)
   if (
     typeof MediaSource !== 'undefined' &&
     (file.size > 32 * 1024 * 1024 || isMkvOrComplexVideo(entry))
@@ -1378,10 +1371,52 @@ export async function decodeOrStreamVideo(
   return null;
 }
 
+let activeMediaSyncCleanup: (() => void) | null = null;
+
+export function syncActiveMediaSession(opts: {
+  title: string;
+  artist?: string;
+  album?: string;
+  duration?: number;
+  currentTime?: number;
+  paused?: boolean;
+  onPlay?: () => void;
+  onPause?: () => void;
+  onSeek?: (t: number) => void;
+}) {
+  setupMediaSessionSync(opts);
+}
+
 export function attachGlobalBridge() {
   if (typeof window === 'undefined') return;
   installGlobalAudioUnlock();
   initNexusQuickHub();
+
+  const handleGlobalMediaHook = () => {
+    // Watch active audio or video element for MediaSession sync
+    const v = document.querySelector('video, audio') as HTMLMediaElement | null;
+    if (v && !v.paused) {
+      setupMediaSessionSync({
+        title: document.title || 'NEXUS #1 Media',
+        duration: v.duration,
+        currentTime: v.currentTime,
+        paused: v.paused,
+        onPlay: () => v.play().catch(() => {}),
+        onPause: () => v.pause(),
+        onSeek: (t) => {
+          try {
+            v.currentTime = t;
+          } catch {}
+        },
+      });
+    }
+  };
+
+  if (!activeMediaSyncCleanup) {
+    const timer = window.setInterval(handleGlobalMediaHook, 1000);
+    activeMediaSyncCleanup = () => window.clearInterval(timer);
+  }
+
   (window as unknown as Record<string, unknown>).__KURODECK_VIDEO_BRIDGE__ = {
     isMkvOrComplexVideo,
     needsSoftwareAudioName,
@@ -1395,6 +1430,7 @@ export function attachGlobalBridge() {
     isSharedAudioContext,
     registerAudioContext,
     decodeOrStreamVideo,
+    syncActiveMediaSession,
   };
 }
 

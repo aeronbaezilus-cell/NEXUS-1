@@ -177,6 +177,16 @@ function main() {
   const destFfmpeg = path.join(wwwDir, 'ffmpeg');
   if (fs.existsSync(srcFfmpeg)) {
     fs.cpSync(srcFfmpeg, destFfmpeg, { recursive: true, force: true });
+    const destWasm = path.join(destFfmpeg, 'ffmpeg-core.wasm');
+    if (!fs.existsSync(destWasm)) {
+      const partA = path.join(destFfmpeg, 'ffmpeg-core.wasm.aa');
+      const partB = path.join(destFfmpeg, 'ffmpeg-core.wasm.ab');
+      if (fs.existsSync(partA) && fs.existsSync(partB)) {
+        try {
+          fs.writeFileSync(destWasm, Buffer.concat([fs.readFileSync(partA), fs.readFileSync(partB)]));
+        } catch {}
+      }
+    }
   }
 
   // 4. Generate crisp monochrome OLED icons for webview + Android mipmaps
