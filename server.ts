@@ -32,6 +32,13 @@ import {
   handleResolveLink,
 } from './server/browserEngine.ts';
 import { handleAiAnalyze, handleAiStatus } from './server/aiAnalyst.ts';
+import {
+  handleDeleteDownloadJob,
+  handleGetDownloadJob,
+  handleInspectVideoUrl,
+  handleServeDownloadJobFile,
+  handleStartDownloadJob,
+} from './server/urlDownloader.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,25 +57,85 @@ function resolvePublicFile(relPath: string): string | null {
   return null;
 }
 
+function isLocalHostOrigin(origin: string): boolean {
+  return /^https?:\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0)(:\d+)?$/i.test(origin);
+}
+
+function normalizeHttpOrigin(raw: string): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    if (isLocalHostOrigin(parsed.origin)) return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+function buildServerCandidates(req: express.Request): string[] {
+  const candidates: string[] = [];
+  const add = (url: string) => {
+    const norm = normalizeHttpOrigin(url);
+    if (norm && !candidates.includes(norm)) candidates.push(norm);
+    if (norm.startsWith('https://ais-dev-')) {
+      const pre = norm.replace('https://ais-dev-', 'https://ais-pre-');
+      if (!candidates.includes(pre)) candidates.push(pre);
+    }
+  };
+
+  add(String(process.env.SHARED_APP_URL || ''));
+  add(String(process.env.NEXUS_SERVER_URL || ''));
+
+  const fwdProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+    .split(',')[0]
+    .trim();
+  const fwdHost = String(req.headers['x-forwarded-host'] || req.get('host') || '')
+    .split(',')[0]
+    .trim();
+  if (fwdHost) {
+    add(`${fwdProto || 'https'}://${fwdHost}`);
+  }
+
+  add(String(process.env.APP_URL || ''));
+
+  // Prefer public ais-pre / non-dev URLs ahead of ais-dev URLs so standalone HTML/APKs connect without dev auth cookies
+  return [
+    ...candidates.filter((u) => !u.includes('://ais-dev-')),
+    ...candidates.filter((u) => u.includes('://ais-dev-')),
+  ];
+}
+
+function injectServerConfigIntoHtml(html: string, req: express.Request): string {
+  const candidates = buildServerCandidates(req);
+  if (candidates.length === 0) return html;
+  const cleaned = html.replace(/<script id="__nexus-server-bootstrap__">[\s\S]*?<\/script>/gi, '');
+  const bootstrap = `<script id="__nexus-server-bootstrap__">(function(){try{window.__NEXUS_SERVER_CANDIDATES__=${JSON.stringify(
+    candidates,
+  )};if(!window.__NEXUS_SERVER_URL__){window.__NEXUS_SERVER_URL__=${JSON.stringify(
+    candidates[0],
+  )};}}catch(e){}})();</script>`;
+  const headIdx = cleaned.indexOf('</head>');
+  if (headIdx === -1) return bootstrap + cleaned;
+  return cleaned.slice(0, headIdx) + bootstrap + cleaned.slice(headIdx);
+}
+
 async function startServer() {
   const app = express();
-  const allowedApkOrigins = new Set([
-    'https://localhost',
-    'http://localhost',
-    'capacitor://localhost',
-  ]);
 
   app.use('/api', (req, res, next) => {
-    const origin = String(req.headers.origin || '');
-    if (allowedApkOrigins.has(origin)) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
+    const origin = String(req.headers.origin || '').trim();
+    res.setHeader('Access-Control-Allow-Origin', origin && origin !== 'null' ? origin : '*');
+    if (origin && origin !== 'null') {
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range');
-      if (req.method === 'OPTIONS') {
-        res.status(204).end();
-        return;
-      }
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range, Accept');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Type, Content-Length, Accept-Ranges, Content-Disposition');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
     }
     next();
   });
@@ -100,6 +167,12 @@ async function startServer() {
   app.post('/api/browser/resolve-link', handleResolveLink);
   app.get('/api/browser/proxy-stream', handleProxyVideoStream);
   app.get('/api/browser/download', handleDownloadStream);
+
+  app.post('/api/video-url/inspect', handleInspectVideoUrl);
+  app.post('/api/video-url/job', handleStartDownloadJob);
+  app.get('/api/video-url/job/:id', handleGetDownloadJob);
+  app.get('/api/video-url/job/:id/file', handleServeDownloadJobFile);
+  app.delete('/api/video-url/job/:id', handleDeleteDownloadJob);
 
   app.post(
     '/api/video/probe-header',
@@ -140,28 +213,33 @@ async function startServer() {
     });
   });
 
-  app.get('/api/download-html', (_req, res) => {
+  app.get('/api/download-html', (req, res) => {
     const file = resolvePublicFile('symphony-no-9.html');
     if (!file) {
       res.status(404).send('Standalone HTML not generated yet.');
       return;
     }
+    const rawHtml = fs.readFileSync(file, 'utf8');
+    const htmlWithServer = injectServerConfigIntoHtml(rawHtml, req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader(
       'Content-Disposition',
       'attachment; filename="nexus-1.html"',
     );
-    res.sendFile(file);
+    res.send(htmlWithServer);
   });
 
-  app.get('/symphony-no-9.html', (_req, res) => {
+  app.get('/symphony-no-9.html', (req, res) => {
     const file = resolvePublicFile('symphony-no-9.html');
     if (!file) {
       res.status(404).send('Symphony No. 9 HTML not found.');
       return;
     }
+    const rawHtml = fs.readFileSync(file, 'utf8');
+    const htmlWithServer = injectServerConfigIntoHtml(rawHtml, req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.sendFile(file);
+    res.send(htmlWithServer);
   });
 
   const ffmpegDir = resolvePublicFile('ffmpeg');
