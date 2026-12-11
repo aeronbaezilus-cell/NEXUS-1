@@ -2,7 +2,6 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import zlib from 'zlib';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -10,163 +9,16 @@ const pcDistDir = path.join(rootDir, 'pc-dist');
 const appDir = path.join(pcDistDir, 'app');
 const portableDir = path.join(pcDistDir, 'portable');
 
-function paethPredictor(a, b, c) {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  if (pa <= pb && pa <= pc) return a;
-  if (pb <= pc) return b;
-  return c;
-}
-
-function decodePngRgba(pngBuffer) {
-  const sig = '89504e470d0a1a0a';
-  if (pngBuffer.subarray(0, 8).toString('hex') !== sig) {
-    throw new Error('Invalid PNG signature');
-  }
-  let offset = 8;
-  let width = 0;
-  let height = 0;
-  let bitDepth = 0;
-  let colorType = 0;
-  let interlace = 0;
-  const idatChunks = [];
-
-  while (offset + 8 <= pngBuffer.length) {
-    const length = pngBuffer.readUInt32BE(offset);
-    const type = pngBuffer.subarray(offset + 4, offset + 8).toString('ascii');
-    const data = pngBuffer.subarray(offset + 8, offset + 8 + length);
-    offset += 12 + length;
-
-    if (type === 'IHDR') {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      bitDepth = data[8];
-      colorType = data[9];
-      interlace = data[12];
-    } else if (type === 'IDAT') {
-      idatChunks.push(data);
-    } else if (type === 'IEND') {
-      break;
-    }
-  }
-
-  if (bitDepth !== 8 || interlace !== 0 || (colorType !== 2 && colorType !== 6)) {
-    throw new Error(`Unsupported PNG format: bitDepth=${bitDepth} colorType=${colorType} interlace=${interlace}`);
-  }
-
-  const bpp = colorType === 6 ? 4 : 3;
-  const stride = width * bpp;
-  const raw = zlib.inflateSync(Buffer.concat(idatChunks));
-  const rgba = Buffer.alloc(width * height * 4);
-  const prevRow = Buffer.alloc(stride);
-  const currRow = Buffer.alloc(stride);
-
-  for (let y = 0; y < height; y++) {
-    const rowStart = y * (stride + 1);
-    const filterType = raw[rowStart];
-    for (let i = 0; i < stride; i++) {
-      const x = raw[rowStart + 1 + i];
-      const a = i >= bpp ? currRow[i - bpp] : 0;
-      const b = prevRow[i];
-      const c = i >= bpp ? prevRow[i - bpp] : 0;
-      let val = x;
-      if (filterType === 1) val = (x + a) & 0xff;
-      else if (filterType === 2) val = (x + b) & 0xff;
-      else if (filterType === 3) val = (x + ((a + b) >> 1)) & 0xff;
-      else if (filterType === 4) val = (x + paethPredictor(a, b, c)) & 0xff;
-      currRow[i] = val;
-    }
-    currRow.copy(prevRow);
-
-    for (let x = 0; x < width; x++) {
-      const srcIdx = x * bpp;
-      const dstIdx = (y * width + x) * 4;
-      rgba[dstIdx] = currRow[srcIdx];
-      rgba[dstIdx + 1] = currRow[srcIdx + 1];
-      rgba[dstIdx + 2] = currRow[srcIdx + 2];
-      rgba[dstIdx + 3] = bpp === 4 ? currRow[srcIdx + 3] : 255;
-    }
-  }
-
-  return { width, height, rgba };
-}
-
-function resizeRgbaBox(src, targetSize) {
-  const dst = Buffer.alloc(targetSize * targetSize * 4);
-  const scaleX = src.width / targetSize;
-  const scaleY = src.height / targetSize;
-
-  for (let ty = 0; ty < targetSize; ty++) {
-    const sy0 = Math.floor(ty * scaleY);
-    const sy1 = Math.min(src.height, Math.max(sy0 + 1, Math.floor((ty + 1) * scaleY)));
-    for (let tx = 0; tx < targetSize; tx++) {
-      const sx0 = Math.floor(tx * scaleX);
-      const sx1 = Math.min(src.width, Math.max(sx0 + 1, Math.floor((tx + 1) * scaleX)));
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let a = 0;
-      let count = 0;
-      for (let sy = sy0; sy < sy1; sy++) {
-        for (let sx = sx0; sx < sx1; sx++) {
-          const i = (sy * src.width + sx) * 4;
-          r += src.rgba[i];
-          g += src.rgba[i + 1];
-          b += src.rgba[i + 2];
-          a += src.rgba[i + 3];
-          count++;
-        }
-      }
-      const di = (ty * targetSize + tx) * 4;
-      dst[di] = Math.round(r / count);
-      dst[di + 1] = Math.round(g / count);
-      dst[di + 2] = Math.round(b / count);
-      dst[di + 3] = Math.round(a / count);
-    }
-  }
-  return dst;
-}
-
-function encodeBmpDibEntry(size, rgba) {
-  const dibHeader = Buffer.alloc(40);
-  dibHeader.writeUInt32LE(40, 0); // biSize
-  dibHeader.writeInt32LE(size, 4); // biWidth
-  dibHeader.writeInt32LE(size * 2, 8); // biHeight (color + AND mask)
-  dibHeader.writeUInt16LE(1, 12); // biPlanes
-  dibHeader.writeUInt16LE(32, 14); // biBitCount
-  dibHeader.writeUInt32LE(0, 16); // BI_RGB
-  dibHeader.writeUInt32LE(size * size * 4, 20); // biSizeImage
-
-  const pixelBytes = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    const srcY = size - 1 - y; // bottom-up DIB
-    for (let x = 0; x < size; x++) {
-      const si = (srcY * size + x) * 4;
-      const di = (y * size + x) * 4;
-      pixelBytes[di] = rgba[si + 2]; // B
-      pixelBytes[di + 1] = rgba[si + 1]; // G
-      pixelBytes[di + 2] = rgba[si]; // R
-      pixelBytes[di + 3] = rgba[si + 3]; // A
-    }
-  }
-
-  const andRowBytes = Math.ceil(size / 32) * 4;
-  const andMask = Buffer.alloc(andRowBytes * size, 0);
-  return { size, data: Buffer.concat([dibHeader, pixelBytes, andMask]) };
-}
-
-function buildWindowsIco(entries) {
+function buildPngIco(pngEntries) {
   const header = Buffer.alloc(6);
   header.writeUInt16LE(0, 0); // reserved
   header.writeUInt16LE(1, 2); // type = ICO
-  header.writeUInt16LE(entries.length, 4);
+  header.writeUInt16LE(pngEntries.length, 4);
 
   const dirEntries = [];
-  let offset = 6 + entries.length * 16;
+  let offset = 6 + pngEntries.length * 16;
 
-  for (const { size, data } of entries) {
+  for (const { size, data } of pngEntries) {
     const entry = Buffer.alloc(16);
     entry.writeUInt8(size >= 256 ? 0 : size, 0);
     entry.writeUInt8(size >= 256 ? 0 : size, 1);
@@ -180,7 +32,7 @@ function buildWindowsIco(entries) {
     offset += data.length;
   }
 
-  return Buffer.concat([header, ...dirEntries, ...entries.map((e) => e.data)]);
+  return Buffer.concat([header, ...dirEntries, ...pngEntries.map((e) => e.data)]);
 }
 
 function copyFfmpegBundle(destFfmpegDir) {
@@ -246,14 +98,17 @@ function main() {
   fs.mkdirSync(appDir, { recursive: true });
   fs.mkdirSync(portableDir, { recursive: true });
 
-  // 1. Generate Windows .ico (16/32/48 32-bit BGRA DIBs — 100% compatible with rcedit & Windows Explorer)
-  const srcIconPng = path.join(rootDir, 'public/app-icons/icon-192.png');
-  if (fs.existsSync(srcIconPng)) {
-    const decoded = decodePngRgba(fs.readFileSync(srcIconPng));
-    const dibEntries = [16, 32, 48].map((sz) =>
-      encodeBmpDibEntry(sz, resizeRgbaBox(decoded, sz)),
-    );
-    fs.writeFileSync(path.join(pcDistDir, 'nexus-icon.ico'), buildWindowsIco(dibEntries));
+  // 1. Generate Windows .ico from bundled Batman cover PNGs
+  const icoSources = [
+    { size: 48, file: path.join(rootDir, 'public/app-icons/icon-48.png') },
+    { size: 96, file: path.join(rootDir, 'public/app-icons/icon-96.png') },
+    { size: 192, file: path.join(rootDir, 'public/app-icons/icon-192.png') },
+  ]
+    .filter((item) => fs.existsSync(item.file))
+    .map((item) => ({ size: item.size, data: fs.readFileSync(item.file) }));
+
+  if (icoSources.length > 0) {
+    fs.writeFileSync(path.join(pcDistDir, 'nexus-icon.ico'), buildPngIco(icoSources));
   }
 
   // 2. Stage Electron Desktop App directory (pc-dist/app/)
@@ -266,7 +121,7 @@ function main() {
       {
         name: 'nexus-1-desktop',
         productName: 'NEXUS #1',
-        version: '1.0.4',
+        version: '1.0.3',
         description: 'NEXUS #1 Desktop Media Player, File Manager & PDF Reader',
         main: 'electron-main.cjs',
       },
@@ -311,7 +166,6 @@ const MIME_MAP = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
   '.pdf': 'application/pdf',
   '.mp3': 'audio/mpeg',
   '.m4a': 'audio/mp4',
@@ -329,9 +183,6 @@ const MIME_MAP = {
 let serverPort = 0;
 let mainWindow = null;
 let pendingExternalPath = null;
-
-app.setAppUserModelId('com.nexus1.desktop');
-app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function extractFileArg(argv) {
   for (let i = argv.length - 1; i >= 1; i--) {
@@ -439,21 +290,6 @@ function startLocalServer() {
       }
 
       const parsed = new URL(req.url || '/', 'http://127.0.0.1');
-
-      if (parsed.pathname === '/api/health') {
-        const body = JSON.stringify({ ok: true, desktop: true });
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(body);
-        return;
-      }
-
-      if (parsed.pathname.startsWith('/api/')) {
-        const body = JSON.stringify({ error: 'Offline desktop mode' });
-        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(body);
-        return;
-      }
-
       if (parsed.pathname === '/local-media') {
         if (parsed.searchParams.get('token') !== MEDIA_TOKEN) {
           res.writeHead(403);
@@ -465,27 +301,14 @@ function startLocalServer() {
         return;
       }
 
-      let rel = '/index.html';
-      try {
-        rel = decodeURIComponent(parsed.pathname === '/' ? '/index.html' : parsed.pathname);
-      } catch {
-        rel = parsed.pathname === '/' ? '/index.html' : parsed.pathname;
-      }
+      const rel = decodeURIComponent(parsed.pathname === '/' ? '/index.html' : parsed.pathname);
       const safePath = path.normalize(rel).replace(/^(\\.\\.[\\/\\\\])+/, '');
       const absPath = path.join(__dirname, safePath);
-      if (absPath.startsWith(__dirname) && fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
-        serveFileWithRange(req, res, absPath, safePath.endsWith('.html') ? 'no-cache' : 'public, max-age=3600');
+      if (!absPath.startsWith(__dirname) || !fs.existsSync(absPath) || fs.statSync(absPath).isDirectory()) {
+        serveFileWithRange(req, res, path.join(__dirname, 'index.html'), 'no-cache');
         return;
       }
-
-      // Return true 404 for missing static files (like /sw.js or /favicon.ico) instead of HTML
-      if (path.extname(safePath)) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('Not found');
-        return;
-      }
-
-      serveFileWithRange(req, res, path.join(__dirname, 'index.html'), 'no-cache');
+      serveFileWithRange(req, res, absPath, 'public, max-age=3600');
     });
 
     srv.on('error', reject);
@@ -528,7 +351,6 @@ if (!gotLock) {
       return { file: buildExternalPayload(next) };
     });
 
-    const iconPath = path.join(__dirname, 'icons', 'icon-192.png');
     mainWindow = new BrowserWindow({
       width: 1280,
       height: 820,
@@ -536,7 +358,7 @@ if (!gotLock) {
       minHeight: 540,
       title: 'NEXUS #1',
       backgroundColor: '#09090b',
-      ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),
+      icon: path.join(__dirname, 'icons', 'icon-192.png'),
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
         contextIsolation: true,
@@ -572,19 +394,15 @@ setlocal
 set "APP_FILE=%~dp0nexus-1.html"
 where msedge >nul 2>nul
 if %errorlevel%==0 (
-  start "" msedge --app="%APP_FILE%"
+  start "" msedge --app="file:///%APP_FILE:\=/%"
   exit /b 0
 )
 if exist "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" (
-  start "" "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" --app="%APP_FILE%"
-  exit /b 0
-)
-if exist "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe" (
-  start "" "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe" --app="%APP_FILE%"
+  start "" "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" --app="file:///%APP_FILE:\=/%"
   exit /b 0
 )
 if exist "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" (
-  start "" "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" --app="%APP_FILE%"
+  start "" "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" --app="file:///%APP_FILE:\=/%"
   exit /b 0
 )
 start "" "%APP_FILE%"
