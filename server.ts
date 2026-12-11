@@ -107,6 +107,21 @@ function buildServerCandidates(req: express.Request): string[] {
   ];
 }
 
+const rawHtmlFileCache = new Map<string, { mtimeMs: number; raw: string }>();
+const gzipHtmlResponseCache = new Map<string, { mtimeMs: number; gz: Buffer }>();
+
+function readCachedHtml(filePath: string): { mtimeMs: number; raw: string } {
+  const stat = fs.statSync(filePath);
+  const hit = rawHtmlFileCache.get(filePath);
+  if (hit && hit.mtimeMs === stat.mtimeMs) {
+    return hit;
+  }
+  const raw = fs.readFileSync(filePath, 'utf8');
+  const next = { mtimeMs: stat.mtimeMs, raw };
+  rawHtmlFileCache.set(filePath, next);
+  return next;
+}
+
 function injectServerConfigIntoHtml(html: string, req: express.Request): string {
   const candidates = buildServerCandidates(req);
   if (candidates.length === 0) return html;
@@ -119,6 +134,28 @@ function injectServerConfigIntoHtml(html: string, req: express.Request): string 
   const headIdx = cleaned.indexOf('</head>');
   if (headIdx === -1) return bootstrap + cleaned;
   return cleaned.slice(0, headIdx) + bootstrap + cleaned.slice(headIdx);
+}
+
+function getCachedGzippedHtml(
+  filePath: string,
+  req: express.Request,
+): { html: string; gz: Buffer | null } {
+  const { mtimeMs, raw } = readCachedHtml(filePath);
+  const candidates = buildServerCandidates(req);
+  const key = `${filePath}|${candidates.join(',')}`;
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  if (/\bgzip\b/i.test(acceptEnc)) {
+    const cached = gzipHtmlResponseCache.get(key);
+    if (cached && cached.mtimeMs === mtimeMs) {
+      return { html: '', gz: cached.gz };
+    }
+    const htmlWithServer = injectServerConfigIntoHtml(raw, req);
+    const gz = zlib.gzipSync(Buffer.from(htmlWithServer, 'utf-8'), { level: 6 });
+    if (gzipHtmlResponseCache.size > 12) gzipHtmlResponseCache.clear();
+    gzipHtmlResponseCache.set(key, { mtimeMs, gz });
+    return { html: htmlWithServer, gz };
+  }
+  return { html: injectServerConfigIntoHtml(raw, req), gz: null };
 }
 
 async function startServer() {
@@ -219,17 +256,14 @@ async function startServer() {
       res.status(404).send('Standalone HTML not generated yet.');
       return;
     }
-    const rawHtml = fs.readFileSync(file, 'utf8');
-    const htmlWithServer = injectServerConfigIntoHtml(rawHtml, req);
+    const { html: htmlWithServer, gz } = getCachedGzippedHtml(file, req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader(
       'Content-Disposition',
       'attachment; filename="nexus-1.html"',
     );
-    const acceptEnc = String(req.headers['accept-encoding'] || '');
-    if (/\bgzip\b/i.test(acceptEnc)) {
-      const gz = zlib.gzipSync(Buffer.from(htmlWithServer, 'utf-8'), { level: 6 });
+    if (gz) {
       res.setHeader('Content-Encoding', 'gzip');
       res.setHeader('Vary', 'Accept-Encoding');
       res.setHeader('Content-Length', String(gz.length));
@@ -245,13 +279,10 @@ async function startServer() {
       res.status(404).send('Symphony No. 9 HTML not found.');
       return;
     }
-    const rawHtml = fs.readFileSync(file, 'utf8');
-    const htmlWithServer = injectServerConfigIntoHtml(rawHtml, req);
+    const { html: htmlWithServer, gz } = getCachedGzippedHtml(file, req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    const acceptEnc = String(req.headers['accept-encoding'] || '');
-    if (/\bgzip\b/i.test(acceptEnc)) {
-      const gz = zlib.gzipSync(Buffer.from(htmlWithServer, 'utf-8'), { level: 6 });
+    if (gz) {
       res.setHeader('Content-Encoding', 'gzip');
       res.setHeader('Vary', 'Accept-Encoding');
       res.setHeader('Content-Length', String(gz.length));
@@ -321,20 +352,36 @@ async function startServer() {
   app.get('/', (req, res, next) => {
     const symphonyHtml = resolvePublicFile('symphony-no-9.html');
     if (symphonyHtml) {
+      const { html: htmlWithServer, gz } = getCachedGzippedHtml(symphonyHtml, req);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.sendFile(symphonyHtml);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      if (gz) {
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Length', String(gz.length));
+        res.send(gz);
+        return;
+      }
+      res.send(htmlWithServer);
       return;
     }
     next();
   });
 
+  const publicDir = path.resolve(__dirname, 'public');
+  if (fs.existsSync(publicDir)) {
+    app.use(express.static(publicDir, { index: false }));
+  }
+
+  let viteMiddleware: express.RequestHandler | null = null;
   if (!IS_PROD) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    app.use((req, res, next) => {
+      if (viteMiddleware) {
+        viteMiddleware(req, res, next);
+        return;
+      }
+      next();
     });
-    app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
@@ -349,7 +396,21 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Symphony No. 9 server listening on http://0.0.0.0:${PORT}`);
+    console.log(`NEXUS #1 server listening on http://0.0.0.0:${PORT}`);
+    if (!IS_PROD) {
+      void (async () => {
+        try {
+          const { createServer: createViteServer } = await import('vite');
+          const vite = await createViteServer({
+            server: { middlewareMode: true },
+            appType: 'spa',
+          });
+          viteMiddleware = vite.middlewares;
+        } catch (err) {
+          console.error('Vite dev middleware initialization failed:', err);
+        }
+      })();
+    }
   });
 }
 

@@ -33,6 +33,7 @@ interface ManagedProfileSession {
   activePageIndex: number;
   cdp: CDPSession | null;
   cdpPage: Page | null;
+  screencastSaver?: boolean;
   frameEmitter: EventEmitter;
   latestFrame: Buffer | null;
   frameSeq: number;
@@ -253,8 +254,13 @@ function getActivePage(session: ManagedProfileSession): Page {
   return session.pages[session.activePageIndex];
 }
 
-async function attachCdpScreencast(session: ManagedProfileSession, page: Page): Promise<void> {
-  if (session.cdp && session.cdpPage === page) return;
+async function attachCdpScreencast(
+  session: ManagedProfileSession,
+  page: Page,
+  opts?: { saver?: boolean },
+): Promise<void> {
+  const saver = Boolean(opts?.saver ?? session.screencastSaver);
+  if (session.cdp && session.cdpPage === page && Boolean(session.screencastSaver) === saver) return;
   if (session.cdp) {
     try {
       await session.cdp.send('Page.stopScreencast');
@@ -269,6 +275,9 @@ async function attachCdpScreencast(session: ManagedProfileSession, page: Page): 
     const client = await session.context.newCDPSession(page);
     session.cdp = client;
     session.cdpPage = page;
+    session.screencastSaver = saver;
+    const jpegQuality = saver ? 40 : 72;
+    const everyNthFrame = saver ? 2 : 1;
     client.on('Page.screencastFrame', async (payload: { data: string; sessionId: number }) => {
       try {
         await client.send('Page.screencastFrameAck', { sessionId: payload.sessionId });
@@ -282,16 +291,16 @@ async function attachCdpScreencast(session: ManagedProfileSession, page: Page): 
     });
     await client.send('Page.startScreencast', {
       format: 'jpeg',
-      quality: 74,
+      quality: jpegQuality,
       maxWidth: session.viewport.width,
       maxHeight: session.viewport.height,
-      everyNthFrame: 1,
+      everyNthFrame,
     });
     // Capture an initial snapshot immediately so the viewport never waits for first animation frame
     setTimeout(async () => {
       try {
         if (page.isClosed()) return;
-        const snap = await page.screenshot({ type: 'jpeg', quality: 74 });
+        const snap = await page.screenshot({ type: 'jpeg', quality: jpegQuality });
         if (!session.latestFrame || session.frameSeq === 0) {
           session.latestFrame = snap;
           session.frameSeq += 1;
@@ -813,7 +822,10 @@ export async function handleBrowserClearData(req: Request, res: Response): Promi
 export async function handleBrowserMjpeg(req: Request, res: Response): Promise<void> {
   try {
     const profile = parseProfileId(req.params.profile || req.query.profile);
+    const saver = req.query.saver === '1';
     const session = await getOrCreateSession(profile);
+    const activePage = getActivePage(session);
+    await attachCdpScreencast(session, activePage, { saver });
     const boundary = 'nexusframe';
 
     res.writeHead(200, {
@@ -834,7 +846,7 @@ export async function handleBrowserMjpeg(req: Request, res: Response): Promise<v
       writeFrame(session.latestFrame);
     } else {
       try {
-        const snap = await getActivePage(session).screenshot({ type: 'jpeg', quality: 74 });
+        const snap = await activePage.screenshot({ type: 'jpeg', quality: saver ? 40 : 72 });
         session.latestFrame = snap;
         writeFrame(snap);
       } catch {
@@ -847,6 +859,13 @@ export async function handleBrowserMjpeg(req: Request, res: Response): Promise<v
 
     req.on('close', () => {
       session.frameEmitter.off('frame', onFrame);
+      if (session.frameEmitter.listenerCount('frame') === 0 && session.cdp) {
+        const cdp = session.cdp;
+        session.cdp = null;
+        session.cdpPage = null;
+        void cdp.send('Page.stopScreencast').catch(() => {});
+        void cdp.detach().catch(() => {});
+      }
     });
   } catch (err) {
     if (!res.headersSent) {

@@ -77,8 +77,64 @@ function patchManifest() {
     xml = xml.replace('</application>', `${serviceDecl}\n    </application>`);
   }
 
+  if (!xml.includes('android:launchMode=')) {
+    xml = xml.replace(
+      '<activity',
+      '<activity\n            android:launchMode="singleTask"',
+    );
+  }
+
+  if (!xml.includes('<!-- NEXUS_MAIN_FILE_OPENER -->')) {
+    const openerFilters = `        <!-- NEXUS_MAIN_FILE_OPENER -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\\\.pdf" />
+                <data android:pathPattern=".*\\\\.PDF" />
+                <data android:pathPattern=".*\\\\.mkv" />
+                <data android:pathPattern=".*\\\\.MKV" />
+                <data android:pathPattern=".*\\\\.mp4" />
+                <data android:pathPattern=".*\\\\.MP4" />
+                <data android:pathPattern=".*\\\\.mp3" />
+                <data android:pathPattern=".*\\\\.MP3" />
+                <data android:pathPattern=".*\\\\.m4a" />
+                <data android:pathPattern=".*\\\\.M4A" />
+                <data android:pathPattern=".*\\\\.flac" />
+                <data android:pathPattern=".*\\\\.FLAC" />
+                <data android:pathPattern=".*\\\\.wav" />
+                <data android:pathPattern=".*\\\\.ogg" />
+                <data android:pathPattern=".*\\\\.opus" />
+                <data android:pathPattern=".*\\\\.avi" />
+                <data android:pathPattern=".*\\\\.mov" />
+                <data android:pathPattern=".*\\\\.webm" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>`;
+    xml = xml.replace('</activity>', `${openerFilters}\n        </activity>`);
+  }
+
   fs.writeFileSync(manifestPath, xml, 'utf8');
-  console.log('Patched AndroidManifest.xml with media playback service, notifications, and storage permissions.');
+  console.log('Patched AndroidManifest.xml with media playback service, file opener intents, and storage permissions.');
 }
 
 function patchDrawables() {
@@ -1146,6 +1202,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowManager;
@@ -1160,10 +1217,19 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -1175,6 +1241,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @CapacitorPlugin(
     name = "InternalStorage",
@@ -1193,7 +1261,21 @@ import java.util.concurrent.Executors;
 public class InternalStoragePlugin extends Plugin {
     private static final ExecutorService SCAN_EXEC = Executors.newSingleThreadExecutor();
     private static final ExecutorService META_EXEC = Executors.newFixedThreadPool(2);
+    private static final ExecutorService HTTP_EXEC = Executors.newCachedThreadPool();
     private static final Map<String, File> WRITE_SESSIONS = new HashMap<>();
+    private static final String LOOPBACK_TOKEN = UUID.randomUUID().toString();
+    private static final Pattern RANGE_PATTERN = Pattern.compile("bytes=(\\\\d*)-(\\\\d*)");
+    private static ServerSocket loopbackServer = null;
+    private static volatile int loopbackPort = -1;
+    private static volatile Intent pendingExternalIntent = null;
+
+    public static synchronized void queueIncomingIntent(Intent intent) {
+        if (intent == null) return;
+        String act = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(act) || Intent.ACTION_SEND.equals(act)) {
+            pendingExternalIntent = new Intent(intent);
+        }
+    }
 
     private static final Set<String> AUDIO_EXTS = new HashSet<>(Arrays.asList(
         "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma", "alac", "aiff", "aif",
@@ -1842,6 +1924,386 @@ public class InternalStoragePlugin extends Plugin {
         if (tmp != null && tmp.exists()) tmp.delete();
         call.resolve();
     }
+
+    private static synchronized int ensureLoopbackServer() {
+        if (loopbackServer != null && !loopbackServer.isClosed() && loopbackPort > 0) {
+            return loopbackPort;
+        }
+        try {
+            final ServerSocket ss = new ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"));
+            loopbackServer = ss;
+            loopbackPort = ss.getLocalPort();
+            Thread acceptThread = new Thread(() -> {
+                while (!ss.isClosed()) {
+                    try {
+                        Socket client = ss.accept();
+                        HTTP_EXEC.execute(() -> handleLoopbackClient(client));
+                    } catch (Throwable ignored) {
+                        if (ss.isClosed()) break;
+                    }
+                }
+            }, "nexus-loopback-range");
+            acceptThread.setDaemon(true);
+            acceptThread.start();
+            return loopbackPort;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    private static Map<String, String> parseQueryParams(String rawQuery) {
+        Map<String, String> map = new HashMap<>();
+        if (rawQuery == null || rawQuery.isEmpty()) return map;
+        for (String pair : rawQuery.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq <= 0) continue;
+            try {
+                String k = URLDecoder.decode(pair.substring(0, eq), "UTF-8");
+                String v = URLDecoder.decode(pair.substring(eq + 1), "UTF-8");
+                map.put(k, v);
+            } catch (Throwable ignored) {}
+        }
+        return map;
+    }
+
+    private static void sendSimpleResponse(OutputStream out, String statusLine, String extraHeaders) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append(statusLine).append("\\r\\n");
+            sb.append("Access-Control-Allow-Origin: *\\r\\n");
+            sb.append("Access-Control-Allow-Methods: GET, HEAD, OPTIONS\\r\\n");
+            sb.append("Access-Control-Allow-Headers: Range, Content-Type\\r\\n");
+            sb.append("Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\\r\\n");
+            if (extraHeaders != null) sb.append(extraHeaders);
+            sb.append("Connection: close\\r\\n\\r\\n");
+            out.write(sb.toString().getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+        } catch (Throwable ignored) {}
+    }
+
+    private static void handleLoopbackClient(Socket sock) {
+        try (Socket s = sock) {
+            s.setSoTimeout(30000);
+            BufferedReader br = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.US_ASCII));
+            OutputStream out = s.getOutputStream();
+            String reqLine = br.readLine();
+            if (reqLine == null || reqLine.isEmpty()) return;
+
+            String rangeHeader = null;
+            String line;
+            while ((line = br.readLine()) != null && !line.isEmpty()) {
+                int colon = line.indexOf(':');
+                if (colon > 0) {
+                    String hdr = line.substring(0, colon).trim().toLowerCase(Locale.US);
+                    if ("range".equals(hdr)) {
+                        rangeHeader = line.substring(colon + 1).trim();
+                    }
+                }
+            }
+
+            String[] parts = reqLine.split(" ");
+            String method = parts.length > 0 ? parts[0].toUpperCase(Locale.US) : "GET";
+            String target = parts.length > 1 ? parts[1] : "/";
+
+            if ("OPTIONS".equals(method)) {
+                sendSimpleResponse(out, "HTTP/1.1 204 No Content", "Access-Control-Max-Age: 86400\\r\\n");
+                return;
+            }
+            if (!"GET".equals(method) && !"HEAD".equals(method)) {
+                sendSimpleResponse(out, "HTTP/1.1 405 Method Not Allowed", "Content-Length: 0\\r\\n");
+                return;
+            }
+
+            int qIdx = target.indexOf('?');
+            String rawQuery = qIdx >= 0 ? target.substring(qIdx + 1) : "";
+            Map<String, String> params = parseQueryParams(rawQuery);
+            String token = params.get("token");
+            String filePath = params.get("path");
+
+            if (!LOOPBACK_TOKEN.equals(token) || filePath == null || filePath.isEmpty()) {
+                sendSimpleResponse(out, "HTTP/1.1 403 Forbidden", "Content-Length: 0\\r\\n");
+                return;
+            }
+
+            File f = new File(filePath);
+            if (!f.exists() || !f.isFile()) {
+                sendSimpleResponse(out, "HTTP/1.1 404 Not Found", "Content-Length: 0\\r\\n");
+                return;
+            }
+
+            long fileLen = f.length();
+            String mime = guessMime(f.getName(), "application/octet-stream");
+            if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
+
+            long start = 0L;
+            long end = fileLen > 0 ? fileLen - 1 : -1L;
+            boolean isPartial = false;
+
+            if (rangeHeader != null && fileLen > 0) {
+                Matcher m = RANGE_PATTERN.matcher(rangeHeader);
+                if (m.find()) {
+                    String sPart = m.group(1);
+                    String ePart = m.group(2);
+                    if ((sPart == null || sPart.isEmpty()) && ePart != null && !ePart.isEmpty()) {
+                        long suffix = Long.parseLong(ePart);
+                        start = Math.max(0L, fileLen - suffix);
+                        end = fileLen - 1L;
+                        isPartial = true;
+                    } else if (sPart != null && !sPart.isEmpty()) {
+                        start = Long.parseLong(sPart);
+                        end = (ePart != null && !ePart.isEmpty())
+                            ? Math.min(fileLen - 1L, Long.parseLong(ePart))
+                            : (fileLen - 1L);
+                        isPartial = true;
+                    }
+                }
+            }
+
+            if (fileLen > 0 && (start < 0 || start >= fileLen || end < start)) {
+                sendSimpleResponse(
+                    out,
+                    "HTTP/1.1 416 Range Not Satisfiable",
+                    "Content-Range: bytes */" + fileLen + "\\r\\nContent-Length: 0\\r\\n"
+                );
+                return;
+            }
+
+            long contentLen = fileLen > 0 ? (end - start + 1L) : 0L;
+            StringBuilder hdr = new StringBuilder();
+            hdr.append(isPartial ? "HTTP/1.1 206 Partial Content\\r\\n" : "HTTP/1.1 200 OK\\r\\n");
+            hdr.append("Access-Control-Allow-Origin: *\\r\\n");
+            hdr.append("Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\\r\\n");
+            hdr.append("Accept-Ranges: bytes\\r\\n");
+            hdr.append("Content-Type: ").append(mime).append("\\r\\n");
+            hdr.append("Content-Length: ").append(contentLen).append("\\r\\n");
+            if (isPartial && fileLen > 0) {
+                hdr.append("Content-Range: bytes ").append(start).append("-").append(end).append("/").append(fileLen).append("\\r\\n");
+            }
+            hdr.append("Cache-Control: no-store\\r\\n");
+            hdr.append("Connection: close\\r\\n\\r\\n");
+            out.write(hdr.toString().getBytes(StandardCharsets.US_ASCII));
+
+            if ("GET".equals(method) && contentLen > 0) {
+                try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+                    raf.seek(start);
+                    byte[] buf = new byte[65536];
+                    long remaining = contentLen;
+                    while (remaining > 0) {
+                        int want = (int) Math.min(buf.length, remaining);
+                        int read = raf.read(buf, 0, want);
+                        if (read <= 0) break;
+                        out.write(buf, 0, read);
+                        remaining -= read;
+                    }
+                }
+            }
+            out.flush();
+        } catch (Throwable ignored) {}
+    }
+
+    @PluginMethod
+    public void getNativeStreamUrl(PluginCall call) {
+        String abs = call.getString("absolutePath", "");
+        if (abs == null || abs.isEmpty()) {
+            call.resolve(new JSObject());
+            return;
+        }
+        File f = new File(abs);
+        if (!f.exists() || !f.isFile()) {
+            call.resolve(new JSObject());
+            return;
+        }
+        int port = ensureLoopbackServer();
+        if (port <= 0) {
+            call.resolve(new JSObject());
+            return;
+        }
+        try {
+            String url = "http://127.0.0.1:" + port + "/media?token=" + URLEncoder.encode(LOOPBACK_TOKEN, "UTF-8")
+                + "&path=" + URLEncoder.encode(f.getAbsolutePath(), "UTF-8");
+            JSObject res = new JSObject();
+            res.put("url", url);
+            res.put("size", f.length());
+            res.put("mimeType", guessMime(f.getName(), "application/octet-stream"));
+            call.resolve(res);
+        } catch (Throwable t) {
+            call.resolve(new JSObject());
+        }
+    }
+
+    @PluginMethod
+    public void readFileRange(PluginCall call) {
+        final String abs = call.getString("absolutePath", "");
+        final long offset = Math.max(0L, call.getDouble("offset", 0.0).longValue());
+        final int length = Math.max(1, Math.min(4 * 1024 * 1024, call.getInt("length", 65536)));
+        if (abs == null || abs.isEmpty()) {
+            call.resolve(new JSObject());
+            return;
+        }
+        META_EXEC.execute(() -> {
+            JSObject res = new JSObject();
+            File f = new File(abs);
+            if (!f.exists() || !f.isFile()) {
+                call.resolve(res);
+                return;
+            }
+            long fileLen = f.length();
+            res.put("size", fileLen);
+            if (offset >= fileLen) {
+                res.put("base64", "");
+                res.put("bytesRead", 0);
+                call.resolve(res);
+                return;
+            }
+            int toRead = (int) Math.min((long) length, fileLen - offset);
+            try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+                raf.seek(offset);
+                byte[] buf = new byte[toRead];
+                int totalRead = 0;
+                while (totalRead < toRead) {
+                    int n = raf.read(buf, totalRead, toRead - totalRead);
+                    if (n <= 0) break;
+                    totalRead += n;
+                }
+                res.put("base64", Base64.encodeToString(buf, 0, totalRead, Base64.NO_WRAP));
+                res.put("bytesRead", totalRead);
+            } catch (Throwable ignored) {}
+            call.resolve(res);
+        });
+    }
+
+    @PluginMethod
+    public void consumePendingExternalFile(PluginCall call) {
+        final Intent intent;
+        synchronized (InternalStoragePlugin.class) {
+            intent = pendingExternalIntent;
+            pendingExternalIntent = null;
+        }
+        if (intent == null) {
+            call.resolve(new JSObject());
+            return;
+        }
+        SCAN_EXEC.execute(() -> {
+            JSObject out = new JSObject();
+            try {
+                String act = intent.getAction();
+                Uri uri = Intent.ACTION_SEND.equals(act)
+                    ? intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                    : intent.getData();
+                if (uri == null) {
+                    call.resolve(out);
+                    return;
+                }
+                String displayName = null;
+                long reportedSize = 0L;
+                String mime = intent.getType();
+                ContentResolver cr = getContext().getContentResolver();
+                if (mime == null || mime.isEmpty() || "*/*".equals(mime)) {
+                    try { mime = cr.getType(uri); } catch (Throwable ignored) {}
+                }
+
+                if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
+                    File direct = new File(uri.getPath());
+                    if (direct.exists() && direct.isFile()) {
+                        JSObject fObj = new JSObject();
+                        fObj.put("name", direct.getName());
+                        fObj.put("type", guessMime(direct.getName(), mime));
+                        fObj.put("size", direct.length());
+                        fObj.put("lastModified", direct.lastModified());
+                        fObj.put("absolutePath", direct.getAbsolutePath());
+                        out.put("file", fObj);
+                        call.resolve(out);
+                        return;
+                    }
+                }
+
+                String dataPath = null;
+                try (Cursor c = cr.query(uri, null, null, null, null)) {
+                    if (c != null && c.moveToFirst()) {
+                        int nIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                        int sIdx = c.getColumnIndex(OpenableColumns.SIZE);
+                        int dIdx = c.getColumnIndex("_data");
+                        if (nIdx >= 0) displayName = c.getString(nIdx);
+                        if (sIdx >= 0) reportedSize = c.getLong(sIdx);
+                        if (dIdx >= 0) dataPath = c.getString(dIdx);
+                    }
+                } catch (Throwable ignored) {}
+
+                if (dataPath != null && !dataPath.isEmpty()) {
+                    File direct = new File(dataPath);
+                    if (direct.exists() && direct.isFile() && direct.canRead()) {
+                        JSObject fObj = new JSObject();
+                        fObj.put("name", displayName != null && !displayName.isEmpty() ? displayName : direct.getName());
+                        fObj.put("type", guessMime(direct.getName(), mime));
+                        fObj.put("size", direct.length());
+                        fObj.put("lastModified", direct.lastModified());
+                        fObj.put("absolutePath", direct.getAbsolutePath());
+                        out.put("file", fObj);
+                        call.resolve(out);
+                        return;
+                    }
+                }
+
+                if (displayName == null || displayName.trim().isEmpty()) {
+                    String lastSeg = uri.getLastPathSegment();
+                    displayName = (lastSeg != null && !lastSeg.isEmpty()) ? lastSeg : "external_media";
+                }
+                displayName = displayName.replaceAll("[\\\\/:*?\\"<>|]", "_");
+
+                File cacheRoot = new File(getContext().getCacheDir(), "nexus_ext");
+                if (!cacheRoot.exists()) cacheRoot.mkdirs();
+                File cached = new File(cacheRoot, System.currentTimeMillis() + "_" + displayName);
+                try (InputStream is = cr.openInputStream(uri);
+                     FileOutputStream fos = new FileOutputStream(cached)) {
+                    if (is != null) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = is.read(buf)) > 0) {
+                            fos.write(buf, 0, n);
+                        }
+                    }
+                }
+                if (cached.exists() && cached.length() > 0) {
+                    JSObject fObj = new JSObject();
+                    fObj.put("name", displayName);
+                    fObj.put("type", guessMime(displayName, mime));
+                    fObj.put("size", cached.length() > 0 ? cached.length() : reportedSize);
+                    fObj.put("lastModified", System.currentTimeMillis());
+                    fObj.put("absolutePath", cached.getAbsolutePath());
+                    out.put("file", fObj);
+                }
+            } catch (Throwable ignored) {}
+            call.resolve(out);
+        });
+    }
+
+    @PluginMethod
+    public void openDefaultAppSettings(PluginCall call) {
+        JSObject res = new JSObject();
+        boolean opened = false;
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                Intent i = new Intent(
+                    Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS,
+                    Uri.parse("package:" + getContext().getPackageName())
+                );
+                getActivity().startActivity(i);
+                opened = true;
+            }
+        } catch (Throwable ignored) {}
+        if (!opened) {
+            try {
+                Intent i = new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getContext().getPackageName())
+                );
+                getActivity().startActivity(i);
+                opened = true;
+            } catch (Throwable ignored) {}
+        }
+        res.put("opened", opened);
+        call.resolve(res);
+    }
 }
 `;
 
@@ -1850,6 +2312,12 @@ public class InternalStoragePlugin extends Plugin {
   fs.writeFileSync(path.join(javaPkgDir, 'InternalStoragePlugin.java'), internalStorageJava, 'utf8');
 
   let updatedMain = mainSrc;
+  if (!updatedMain.includes('import android.content.Intent;')) {
+    updatedMain = updatedMain.replace(
+      'import com.getcapacitor.BridgeActivity;',
+      'import android.content.Intent;\nimport com.getcapacitor.BridgeActivity;',
+    );
+  }
   if (!updatedMain.includes('import android.view.WindowManager;')) {
     updatedMain = updatedMain.replace(
       'import com.getcapacitor.BridgeActivity;',
@@ -1877,6 +2345,7 @@ public class InternalStoragePlugin extends Plugin {
   if (!updatedMain.includes('__NEXUS_BACK_HANDLER__')) {
     const backHook = [
       'super.onCreate(savedInstanceState);',
+      '        InternalStoragePlugin.queueIncomingIntent(getIntent());',
       '        try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable ignored) {}',
       '        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {',
       '            @Override',
@@ -1897,6 +2366,18 @@ public class InternalStoragePlugin extends Plugin {
   }
   if (!updatedMain.includes('MediaNotificationPlugin.noteUserInteraction()')) {
     const lifeHooks = [
+      '    @Override',
+      '    protected void onNewIntent(Intent intent) {',
+      '        super.onNewIntent(intent);',
+      '        setIntent(intent);',
+      '        InternalStoragePlugin.queueIncomingIntent(intent);',
+      '        try {',
+      '            if (bridge != null && bridge.getWebView() != null) {',
+      '                bridge.getWebView().evaluateJavascript("try{window.dispatchEvent(new CustomEvent(\'nexus-external-file\'))}catch(e){}", null);',
+      '            }',
+      '        } catch (Throwable ignored) {}',
+      '    }',
+      '',
       '    @Override',
       '    public void onResume() {',
       '        super.onResume();',
