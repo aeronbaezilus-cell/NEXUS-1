@@ -1,6 +1,7 @@
 import { resolveApiUrl } from './apkBridge';
+import { getPreferredDownloaderQuality } from './nexusDataSaver';
 
-export type HdQualityPreference = 'best' | '1080' | '720' | '480';
+export type HdQualityPreference = 'best' | '1080' | '720' | '480' | '360';
 
 export interface UrlVideoFormatOption {
   id: string;
@@ -424,7 +425,7 @@ export function openUrlDownloaderModal(
   const profile: 'brave' | 'google' = opts.profile === 'google' ? 'google' : 'brave';
   let inspected: InspectResponse | null = null;
   let selectedFormatId = '';
-  let qualityPref: HdQualityPreference = 'best';
+  let qualityPref: HdQualityPreference = getPreferredDownloaderQuality();
   let saveToPlayer = true;
   let customTitle = '';
   let isInspecting = false;
@@ -546,7 +547,7 @@ export function openUrlDownloaderModal(
       pollTimer = null;
     }
     if (activeJobId && isDownloading) {
-      void fetch(`/api/video-url/job/${encodeURIComponent(activeJobId)}`, { method: 'DELETE' }).catch(() => {});
+      void fetch(resolveApiUrl(`/api/video-url/job/${encodeURIComponent(activeJobId)}`), { method: 'DELETE' }).catch(() => {});
     }
     if (completedObjectUrl) {
       URL.revokeObjectURL(completedObjectUrl);
@@ -649,6 +650,7 @@ export function openUrlDownloaderModal(
       { id: '1080' as const, label: '1080p Full HD' },
       { id: '720' as const, label: '720p HD' },
       { id: '480' as const, label: '480p SD' },
+      { id: '360' as const, label: '360p Low Data' },
     ]) {
       const c = document.createElement('button');
       c.type = 'button';
@@ -764,7 +766,7 @@ export function openUrlDownloaderModal(
           pollTimer = null;
         }
         if (activeJobId) {
-          void fetch(`/api/video-url/job/${encodeURIComponent(activeJobId)}`, { method: 'DELETE' }).catch(() => {});
+          void fetch(resolveApiUrl(`/api/video-url/job/${encodeURIComponent(activeJobId)}`), { method: 'DELETE' }).catch(() => {});
           activeJobId = null;
         }
         isDownloading = false;
@@ -863,7 +865,7 @@ export function openUrlDownloaderModal(
     renderDynamic();
 
     try {
-      const res = await fetch('/api/video-url/inspect', {
+      const res = await fetch(resolveApiUrl('/api/video-url/inspect'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: clean, profile }),
@@ -907,7 +909,7 @@ export function openUrlDownloaderModal(
 
     try {
       const maxTargetHeight = qualityPref === 'best' ? 0 : Number(qualityPref) || 0;
-      const startRes = await fetch('/api/video-url/job', {
+      const startRes = await fetch(resolveApiUrl('/api/video-url/job'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -938,7 +940,7 @@ export function openUrlDownloaderModal(
       const finalJob = await new Promise<JobStatusResponse>((resolve, reject) => {
         const poll = async () => {
           try {
-            const jRes = await fetch(`/api/video-url/job/${encodeURIComponent(jobId)}`);
+            const jRes = await fetch(resolveApiUrl(`/api/video-url/job/${encodeURIComponent(jobId)}`));
             const jData = (await jRes.json().catch(() => ({}))) as JobStatusResponse;
             if (!jRes.ok) {
               throw new Error(jData.error || 'Download job lost.');
@@ -992,7 +994,7 @@ export function openUrlDownloaderModal(
         progressPct = 98;
         renderDynamic();
 
-        const blobRes = await fetch(`/api/video-url/job/${encodeURIComponent(jobId)}/file`);
+        const blobRes = await fetch(resolveApiUrl(`/api/video-url/job/${encodeURIComponent(jobId)}/file`));
         if (!blobRes.ok) {
           throw new Error('Could not transfer downloaded HD MP4 into player.');
         }

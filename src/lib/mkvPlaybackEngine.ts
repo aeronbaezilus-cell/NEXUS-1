@@ -1,4 +1,5 @@
 import { installApkFetchBridge, resolveApiUrl } from './apkBridge';
+import { getPreferredMseLookahead, shouldAvoidRemoteVideoUpload } from './nexusDataSaver';
 import { initNexusQuickHub } from './nexusQuickHub';
 import {
   clearMediaSession,
@@ -13,6 +14,12 @@ import {
 } from './nexusInactivitySleep';
 
 installApkFetchBridge();
+
+export interface NexusRangeBlobDescriptor {
+  __nexusRangeUrl: string;
+  size: number;
+  type: string;
+}
 
 export interface VideoEntryLike {
   id: string;
@@ -112,7 +119,7 @@ export interface ProbeResponse {
 
 const CHUNK_SIZE = 8 * 1024 * 1024;
 const SEG_DURATION = 6;
-export const SERVER_MAX_FILE_BYTES = 1536 * 1024 * 1024; // 1.5 GB
+export const SERVER_MAX_FILE_BYTES = 4096 * 1024 * 1024; // 4 GB
 const UNSUPPORTED_BROWSER_AUDIO = new Set([
   'eac3',
   'ec3',
@@ -273,10 +280,163 @@ export function canBrowserPlayMkvNatively(entry: VideoEntryLike): boolean {
   return false;
 }
 
+const nativeLoopbackCache = new Map<string, { url: string; size: number }>();
+
+function resolveNativeAbsolutePath(entry: VideoEntryLike): string | undefined {
+  if (entry.nativePath) return entry.nativePath;
+  if (entry.id?.startsWith('native_ext:')) return entry.id.slice('native_ext:'.length);
+  if (entry.id?.startsWith('native:')) {
+    const rest = entry.id.slice('native:'.length);
+    if (rest.startsWith('/')) return rest;
+  }
+  return undefined;
+}
+
+export async function getNativeLoopbackUrl(
+  entry: VideoEntryLike,
+): Promise<{ url: string; size: number } | null> {
+  if (typeof window === 'undefined') return null;
+  const absPath = resolveNativeAbsolutePath(entry);
+  if (!absPath) return null;
+  const cached = nativeLoopbackCache.get(absPath);
+  if (cached) return cached;
+
+  try {
+    const cap = (
+      window as unknown as {
+        Capacitor?: {
+          Plugins?: {
+            InternalStorage?: {
+              getNativeStreamUrl?: (opts: {
+                absolutePath: string;
+              }) => Promise<{ url?: string; size?: number }>;
+            };
+          };
+        };
+      }
+    ).Capacitor;
+    const plugin = cap?.Plugins?.InternalStorage;
+    if (plugin && typeof plugin.getNativeStreamUrl === 'function') {
+      const res = await plugin.getNativeStreamUrl({ absolutePath: absPath });
+      if (res?.url) {
+        const info = { url: res.url, size: Number(res.size) || entry.size || 0 };
+        nativeLoopbackCache.set(absPath, info);
+        return info;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export async function getVideoWorkerSource(
+  entry: VideoEntryLike,
+  getFile: (entry: VideoEntryLike) => Promise<File | Blob | null>,
+): Promise<File | Blob | NexusRangeBlobDescriptor | null> {
+  if (entry.file) return entry.file;
+  const loopback = await getNativeLoopbackUrl(entry);
+  if (loopback) {
+    return {
+      __nexusRangeUrl: loopback.url,
+      size: loopback.size || entry.size || 0,
+      type: entry.mimeType || 'video/x-matroska',
+    };
+  }
+  return getFile(entry);
+}
+
+async function readEntryByteRange(
+  entry: VideoEntryLike,
+  getFile: (entry: VideoEntryLike) => Promise<File | Blob | null>,
+  offset: number,
+  length: number,
+): Promise<Uint8Array | null> {
+  if (length <= 0) return null;
+  if (entry.file) {
+    const end = Math.min(entry.file.size, offset + length);
+    if (end <= offset) return null;
+    return new Uint8Array(await entry.file.slice(offset, end).arrayBuffer());
+  }
+
+  const absPath = resolveNativeAbsolutePath(entry);
+  if (absPath && typeof window !== 'undefined') {
+    try {
+      const cap = (
+        window as unknown as {
+          Capacitor?: {
+            Plugins?: {
+              InternalStorage?: {
+                readFileRange?: (opts: {
+                  absolutePath: string;
+                  offset: number;
+                  length: number;
+                }) => Promise<{ base64?: string }>;
+              };
+            };
+          };
+        }
+      ).Capacitor;
+      const plugin = cap?.Plugins?.InternalStorage;
+      if (plugin && typeof plugin.readFileRange === 'function') {
+        const res = await plugin.readFileRange({
+          absolutePath: absPath,
+          offset,
+          length,
+        });
+        if (res?.base64) {
+          const bin = atob(res.base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return bytes;
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  const loopback = await getNativeLoopbackUrl(entry);
+  const rangeTargetUrl = loopback?.url;
+  if (rangeTargetUrl) {
+    try {
+      const endByte = Math.max(offset, offset + length - 1);
+      const res = await fetch(rangeTargetUrl, {
+        headers: { Range: `bytes=${offset}-${endByte}` },
+      });
+      if (res.status === 206 || res.ok) {
+        const buf = new Uint8Array(await res.arrayBuffer());
+        return buf.length > length ? buf.subarray(0, length) : buf;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // Only read full blob fallback for small files (< 32 MB) so multi-GB files never OOM WebView
+  if (entry.size > 0 && entry.size <= 32 * 1024 * 1024) {
+    const file = await getFile(entry);
+    if (file) {
+      const end = Math.min(file.size, offset + length);
+      if (end > offset) {
+        return new Uint8Array(await file.slice(offset, end).arrayBuffer());
+      }
+    }
+  }
+  return null;
+}
+
 export async function checkServerVideoAvailable(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  const healthUrl = resolveApiUrl('/api/health');
   const proto = window.location.protocol;
-  if (proto === 'file:' || proto === 'capacitor:' || proto === 'content:') return false;
+  if (
+    (proto === 'file:' || proto === 'capacitor:' || proto === 'content:') &&
+    healthUrl.startsWith('/')
+  ) {
+    return false;
+  }
   const now = Date.now();
   if (cachedServerAvailable && now - cachedServerAvailable.at < 20000) {
     return cachedServerAvailable.value;
@@ -285,8 +445,8 @@ export async function checkServerVideoAvailable(): Promise<boolean> {
   serverCheckInFlight = (async () => {
     try {
       const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 1500);
-      const res = await fetch('/api/health', { signal: controller.signal });
+      const timer = window.setTimeout(() => controller.abort(), 1800);
+      const res = await fetch(healthUrl, { signal: controller.signal });
       window.clearTimeout(timer);
       if (!res.ok) {
         cachedServerAvailable = { value: false, at: Date.now() };
@@ -325,25 +485,30 @@ export async function probeVideoHeaderQuick(
     try {
       const serverReady = await checkServerVideoAvailable();
       if (!serverReady) return null;
-      const file = entry.file ?? (await getFile(entry));
-      if (!file) return null;
-      const sampleBytes = Math.min(file.size, 512 * 1024);
-      let res = await fetch('/api/video/probe-header', {
+      const sampleBytes = entry.size > 0 ? Math.min(entry.size, 512 * 1024) : 512 * 1024;
+      const firstSlice = await readEntryByteRange(entry, getFile, 0, sampleBytes);
+      if (!firstSlice || firstSlice.byteLength === 0) return null;
+
+      let res = await fetch(resolveApiUrl('/api/video/probe-header'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/octet-stream' },
-        body: file.slice(0, sampleBytes),
+        body: new Blob([firstSlice as unknown as BlobPart]),
       });
       let data = res.ok ? ((await res.json()) as { probe?: ProbeResponse }) : null;
       if (
         (!data?.probe || (!data.probe.videoCodec && data.probe.audioStreams.length === 0)) &&
-        file.size > sampleBytes
+        (entry.size === 0 || entry.size > sampleBytes)
       ) {
-        res = await fetch('/api/video/probe-header', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/octet-stream' },
-          body: file.slice(0, Math.min(file.size, 3 * 1024 * 1024)),
-        });
-        data = res.ok ? ((await res.json()) as { probe?: ProbeResponse }) : null;
+        const biggerBytes = entry.size > 0 ? Math.min(entry.size, 3 * 1024 * 1024) : 3 * 1024 * 1024;
+        const biggerSlice = await readEntryByteRange(entry, getFile, 0, biggerBytes);
+        if (biggerSlice && biggerSlice.byteLength > firstSlice.byteLength) {
+          res = await fetch(resolveApiUrl('/api/video/probe-header'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: new Blob([biggerSlice as unknown as BlobPart]),
+          });
+          data = res.ok ? ((await res.json()) as { probe?: ProbeResponse }) : null;
+        }
       }
       if (data?.probe) {
         headerProbeCache.set(fp, data.probe);
@@ -383,17 +548,21 @@ function bufContainsAscii(haystack: Uint8Array, needle: string): boolean {
   return false;
 }
 
-async function detectMp4NoAudioQuick(file: Blob): Promise<boolean> {
+async function detectMp4NoAudioQuick(
+  entry: VideoEntryLike,
+  getFile: (entry: VideoEntryLike) => Promise<File | Blob | null>,
+): Promise<boolean> {
   try {
-    const headSize = Math.min(file.size, 4 * 1024 * 1024);
-    const headBytes = new Uint8Array(await file.slice(0, headSize).arrayBuffer());
-    if (bufContainsAscii(headBytes, 'moov') && bufContainsAscii(headBytes, 'vide')) {
+    const total = entry.size || entry.file?.size || 0;
+    const headSize = total > 0 ? Math.min(total, 4 * 1024 * 1024) : 4 * 1024 * 1024;
+    const headBytes = await readEntryByteRange(entry, getFile, 0, headSize);
+    if (headBytes && bufContainsAscii(headBytes, 'moov') && bufContainsAscii(headBytes, 'vide')) {
       return !bufContainsAscii(headBytes, 'soun');
     }
-    if (file.size > headSize) {
-      const tailStart = Math.max(0, file.size - 4 * 1024 * 1024);
-      const tailBytes = new Uint8Array(await file.slice(tailStart, file.size).arrayBuffer());
-      if (bufContainsAscii(tailBytes, 'moov') && bufContainsAscii(tailBytes, 'vide')) {
+    if (total > headSize) {
+      const tailStart = Math.max(0, total - 4 * 1024 * 1024);
+      const tailBytes = await readEntryByteRange(entry, getFile, tailStart, total - tailStart);
+      if (tailBytes && bufContainsAscii(tailBytes, 'moov') && bufContainsAscii(tailBytes, 'vide')) {
         return !bufContainsAscii(tailBytes, 'soun');
       }
     }
@@ -431,8 +600,7 @@ export async function checkAudioRequirementForNativeVideo(
     return { status: 'ok', codec: primary };
   }
   if (/\.(mp4|m4v|mov|3gp)$/i.test(entry.name)) {
-    const file = entry.file ?? (await getFile(entry));
-    if (file && (await detectMp4NoAudioQuick(file))) {
+    if (await detectMp4NoAudioQuick(entry, getFile)) {
       noAudioFingerprints.add(fp);
       return { status: 'no-audio-track' };
     }
@@ -459,8 +627,13 @@ export async function decodeWasmAudioSegment(params: {
   };
   ffmpeg.on('log', onLog);
 
-  const runAttempt = async (fastSeek: boolean): Promise<Uint8Array | null> => {
-    const args = fastSeek
+  const runAttempt = async (
+    fastSeek: boolean,
+    useAresample: boolean,
+    explicitTrackMap: boolean,
+  ): Promise<Uint8Array | null> => {
+    const mapSpec = explicitTrackMap ? `0:a:${audioStreamIndex}?` : '0:a?';
+    const baseArgs = fastSeek
       ? [
           '-hide_banner',
           '-loglevel',
@@ -468,9 +641,9 @@ export async function decodeWasmAudioSegment(params: {
           '-err_detect',
           'ignore_err',
           '-probesize',
-          '1500000',
+          '12000000',
           '-analyzeduration',
-          '800000',
+          '4000000',
           '-ss',
           startSec.toFixed(6),
           '-i',
@@ -478,19 +651,10 @@ export async function decodeWasmAudioSegment(params: {
           '-t',
           lenSec.toFixed(6),
           '-map',
-          `0:a:${audioStreamIndex}?`,
+          mapSpec,
           '-vn',
           '-sn',
           '-dn',
-          '-af',
-          'aresample=async=1',
-          '-ac',
-          '2',
-          '-ar',
-          String(sampleRate),
-          '-f',
-          'f32le',
-          outPath,
         ]
       : [
           '-hide_banner',
@@ -499,9 +663,9 @@ export async function decodeWasmAudioSegment(params: {
           '-err_detect',
           'ignore_err',
           '-probesize',
-          '10000000',
+          '15000000',
           '-analyzeduration',
-          '3000000',
+          '5000000',
           '-i',
           inputPath,
           '-ss',
@@ -509,22 +673,17 @@ export async function decodeWasmAudioSegment(params: {
           '-t',
           lenSec.toFixed(6),
           '-map',
-          `0:a:${audioStreamIndex}?`,
+          mapSpec,
           '-vn',
           '-sn',
           '-dn',
-          '-af',
-          'aresample=async=1',
-          '-ac',
-          '2',
-          '-ar',
-          String(sampleRate),
-          '-f',
-          'f32le',
-          outPath,
         ];
+    if (useAresample) {
+      baseArgs.push('-af', 'aresample=async=1');
+    }
+    baseArgs.push('-ac', '2', '-ar', String(sampleRate), '-f', 'f32le', outPath);
 
-    const code = await ffmpeg.exec(args);
+    const code = await ffmpeg.exec(baseArgs);
     if (isDestroyed() || code !== 0) {
       await ffmpeg.deleteFile(outPath).catch(() => {});
       return null;
@@ -538,9 +697,18 @@ export async function decodeWasmAudioSegment(params: {
   };
 
   try {
-    let data = await runAttempt(true);
-    if (!data && !isDestroyed() && startSec < 25) {
-      data = await runAttempt(false);
+    let data = await runAttempt(true, true, true);
+    if (!data && !isDestroyed()) {
+      data = await runAttempt(true, false, true);
+    }
+    if (!data && !isDestroyed()) {
+      data = await runAttempt(true, false, false);
+    }
+    if (!data && !isDestroyed() && startSec < 60) {
+      data = await runAttempt(false, false, true);
+    }
+    if (!data && !isDestroyed() && startSec < 60) {
+      data = await runAttempt(false, false, false);
     }
     if (isDestroyed()) return null;
 
@@ -597,7 +765,7 @@ async function uploadChunkWithRetry(
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
     try {
       const res = await fetch(
-        `/api/video/session/${encodeURIComponent(sessionId)}/chunk?offset=${offset}`,
+        resolveApiUrl(`/api/video/session/${encodeURIComponent(sessionId)}/chunk?offset=${offset}`),
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/octet-stream' },
@@ -629,7 +797,7 @@ export async function uploadToServerSession(
   }
 
   onProgress?.({ stage: 'loading', codecLabel: 'Connecting Stream Engine', progress: 4 });
-  const initRes = await fetch('/api/video/session', {
+  const initRes = await fetch(resolveApiUrl('/api/video/session'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal,
@@ -681,7 +849,7 @@ export async function uploadToServerSession(
 
   onProgress?.({ stage: 'probing', codecLabel: 'Inspecting MKV / Codecs', progress: 58 });
   const compRes = await fetch(
-    `/api/video/session/${encodeURIComponent(initData.sessionId)}/complete`,
+    resolveApiUrl(`/api/video/session/${encodeURIComponent(initData.sessionId)}/complete`),
     { method: 'POST', signal },
   );
   if (!compRes.ok) {
@@ -704,7 +872,7 @@ async function extractServerSubtitles(
     if (!s.isText) continue;
     try {
       const res = await fetch(
-        `/api/video/session/${encodeURIComponent(sessionId)}/subtitle/${s.streamIndex}?format=srt`,
+        resolveApiUrl(`/api/video/session/${encodeURIComponent(sessionId)}/subtitle/${s.streamIndex}?format=srt`),
         { signal },
       );
       if (!res.ok) continue;
@@ -806,7 +974,11 @@ function createServerMseController(
     pumping = true;
     try {
       const startSlot = Math.max(0, Math.floor(anchorTime / SEG_DURATION) * SEG_DURATION);
-      const slots = [startSlot, startSlot + SEG_DURATION, startSlot + SEG_DURATION * 2];
+      const lookahead = getPreferredMseLookahead();
+      const slots: number[] = [];
+      for (let i = 0; i < lookahead; i++) {
+        slots.push(startSlot + SEG_DURATION * i);
+      }
 
       for (const slot of slots) {
         if (destroyed || mediaSource.readyState !== 'open') break;
@@ -816,7 +988,9 @@ function createServerMseController(
         fetchAbort = new AbortController();
         const segDur =
           totalDuration > 0 ? Math.min(SEG_DURATION, Math.max(1, totalDuration - slot)) : SEG_DURATION;
-        const url = `/api/video/session/${encodeURIComponent(sessionId)}/segment?start=${slot}&duration=${segDur.toFixed(2)}&hevc=${hevc ? '1' : '0'}&audioTrack=${audioTrack}`;
+        const url = resolveApiUrl(
+          `/api/video/session/${encodeURIComponent(sessionId)}/segment?start=${slot}&duration=${segDur.toFixed(2)}&hevc=${hevc ? '1' : '0'}&audioTrack=${audioTrack}`,
+        );
         const res = await fetch(url, { signal: fetchAbort.signal });
         if (!res.ok) break;
         const arr = await res.arrayBuffer();
@@ -976,7 +1150,7 @@ function parseProbeLogs(logs: string[]) {
 
 async function runSegmentedWasmMse(
   entry: VideoEntryLike,
-  file: Blob,
+  file: Blob | NexusRangeBlobDescriptor,
   deps: BridgeDeps,
   opts: {
     forceTranscode?: boolean;
@@ -992,7 +1166,11 @@ async function runSegmentedWasmMse(
   const inputPath = `${mountDir}/input.${ext}`;
 
   await ffmpeg.createDir(mountDir).catch(() => {});
-  await ffmpeg.mount(deps.workerFs, { blobs: [{ name: `input.${ext}`, data: file }] }, mountDir);
+  await ffmpeg.mount(
+    deps.workerFs,
+    { blobs: [{ name: `input.${ext}`, data: file as unknown as Blob }] },
+    mountDir,
+  );
 
   const logs: string[] = [];
   const onLog = ({ message }: { message?: string }) => {
@@ -1107,7 +1285,8 @@ async function runSegmentedWasmMse(
     pumping = true;
     try {
       const startSlot = Math.max(0, Math.floor(anchor / SEG_DURATION) * SEG_DURATION);
-      const slots = [startSlot, startSlot + SEG_DURATION];
+      const lookahead = Math.min(2, Math.max(1, getPreferredMseLookahead()));
+      const slots = lookahead === 1 ? [startSlot] : [startSlot, startSlot + SEG_DURATION];
       for (const slot of slots) {
         if (destroyed || mediaSource.readyState !== 'open') break;
         if (probe.durationSec > 0 && slot >= probe.durationSec) break;
@@ -1159,7 +1338,7 @@ async function runSegmentedWasmMse(
           );
         }
         if (probe.hasAudio) {
-          args.push('-af', 'aresample=async=1', '-c:a', 'aac', '-ac', '2', '-b:a', '160k');
+          args.push('-c:a', 'aac', '-ac', '2', '-b:a', '160k');
         }
         args.push('-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', outSeg);
 
@@ -1262,16 +1441,20 @@ export async function decodeOrStreamVideo(
   },
   deps: BridgeDeps,
 ): Promise<DecodedVideoResult | null> {
-  const file = entry.file ?? (await deps.getFile(entry));
-  if (!file) {
+  const workerSource = await getVideoWorkerSource(entry, deps.getFile);
+  if (!workerSource) {
     throw new Error('Could not read video file from storage.');
   }
 
+  const isLocalNativeLoopback =
+    typeof workerSource === 'object' && '__nexusRangeUrl' in workerSource;
   const serverReady = await checkServerVideoAvailable();
-  if (serverReady && file.size <= SERVER_MAX_FILE_BYTES) {
+  const avoidUpload = shouldAvoidRemoteVideoUpload() || isLocalNativeLoopback;
+
+  if (serverReady && !avoidUpload && workerSource instanceof Blob && workerSource.size <= SERVER_MAX_FILE_BYTES) {
     const { sessionId, probe } = await uploadToServerSession(
       entry,
-      file,
+      workerSource,
       opts.signal,
       opts.onProgress,
     );
@@ -1299,7 +1482,7 @@ export async function decodeOrStreamVideo(
       });
 
       const prepRes = await fetch(
-        `/api/video/session/${encodeURIComponent(sessionId)}/prepare-remux?hevc=1&audioTrack=0`,
+        resolveApiUrl(`/api/video/session/${encodeURIComponent(sessionId)}/prepare-remux?hevc=1&audioTrack=0`),
         { method: 'POST', signal: opts.signal },
       );
       if (!prepRes.ok) {
@@ -1309,7 +1492,7 @@ export async function decodeOrStreamVideo(
       while (true) {
         if (opts.signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
         const pollRes = await fetch(
-          `/api/video/session/${encodeURIComponent(sessionId)}/prepare-remux?hevc=1&audioTrack=0`,
+          resolveApiUrl(`/api/video/session/${encodeURIComponent(sessionId)}/prepare-remux?hevc=1&audioTrack=0`),
           { method: 'POST', signal: opts.signal },
         );
         const pollData = (await pollRes.json()) as {
@@ -1364,11 +1547,12 @@ export async function decodeOrStreamVideo(
     }
   }
 
+  const totalSize = workerSource.size || entry.size || 0;
   if (
     typeof MediaSource !== 'undefined' &&
-    (file.size > 32 * 1024 * 1024 || isMkvOrComplexVideo(entry))
+    (totalSize > 32 * 1024 * 1024 || isMkvOrComplexVideo(entry))
   ) {
-    const res = await runSegmentedWasmMse(entry, file, deps, opts);
+    const res = await runSegmentedWasmMse(entry, workerSource, deps, opts);
     if (res.subtitles && res.subtitles.length > 0 && deps.saveSubtitles && deps.getSubtitles) {
       const existing = await deps.getSubtitles(entry.id).catch(() => []);
       const existingIds = new Set(existing.map((s) => s.id));
@@ -1392,7 +1576,11 @@ export function attachGlobalBridge() {
   initNexusQuickHub();
   preloadDefaultBatmanCover();
 
+  const existing = ((window as unknown as Record<string, unknown>).__KURODECK_VIDEO_BRIDGE__ ||
+    {}) as Record<string, unknown>;
+
   (window as unknown as Record<string, unknown>).__KURODECK_VIDEO_BRIDGE__ = {
+    ...existing,
     isMkvOrComplexVideo,
     needsSoftwareAudioName,
     canBrowserPlayHevc,
@@ -1405,6 +1593,10 @@ export function attachGlobalBridge() {
     isSharedAudioContext,
     registerAudioContext,
     decodeOrStreamVideo,
+    getVideoWorkerSource,
+    getNativeLoopbackUrl,
+    probeVideoHeaderQuick,
+    shouldAvoidRemoteVideoUpload,
     syncActiveMediaSession,
     updateMediaSessionPosition,
     clearMediaSession,

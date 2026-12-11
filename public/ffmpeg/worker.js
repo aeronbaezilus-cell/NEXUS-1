@@ -29,6 +29,52 @@ var ERROR_IMPORT_FAILURE = new Error("failed to import ffmpeg-core.js");
 
 // node_modules/@ffmpeg/ffmpeg/dist/esm/worker.js
 var ffmpeg;
+var NEXUS_CHUNK_SIZE = 524288;
+var NEXUS_MAX_CHUNKS = 16;
+var nexusRangeCache = new Map();
+var readNexusRangeChunk = (url, totalSize, start, length) => {
+  if (start >= totalSize || length <= 0)
+    return new Uint8Array(0);
+  var avail = Math.min(length, totalSize - start);
+  var out = new Uint8Array(avail);
+  var written = 0;
+  while (written < avail) {
+    var pos = start + written;
+    var chunkIndex = Math.floor(pos / NEXUS_CHUNK_SIZE);
+    var cacheKey = `${url}|${chunkIndex}`;
+    var cached = nexusRangeCache.get(cacheKey);
+    if (!cached) {
+      var cStart = chunkIndex * NEXUS_CHUNK_SIZE;
+      var cEnd = Math.min(totalSize - 1, cStart + NEXUS_CHUNK_SIZE - 1);
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url, false);
+      xhr.responseType = "arraybuffer";
+      xhr.setRequestHeader("Range", `bytes=${cStart}-${cEnd}`);
+      xhr.send(null);
+      if ((xhr.status !== 206 && xhr.status !== 200) || !xhr.response) {
+        throw new Error(`Range read failed: HTTP ${xhr.status}`);
+      }
+      var buf = new Uint8Array(xhr.response);
+      cached = xhr.status === 200 && cStart > 0 && buf.length > cStart ? buf.subarray(cStart, cEnd + 1) : buf;
+      if (nexusRangeCache.size >= NEXUS_MAX_CHUNKS) {
+        var oldestKey = nexusRangeCache.keys().next().value;
+        if (oldestKey !== void 0)
+          nexusRangeCache.delete(oldestKey);
+      }
+      nexusRangeCache.set(cacheKey, cached);
+    } else {
+      nexusRangeCache.delete(cacheKey);
+      nexusRangeCache.set(cacheKey, cached);
+    }
+    var offsetInChunk = pos - chunkIndex * NEXUS_CHUNK_SIZE;
+    if (offsetInChunk >= cached.length)
+      break;
+    var toCopy = Math.min(avail - written, cached.length - offsetInChunk);
+    out.set(cached.subarray(offsetInChunk, offsetInChunk + toCopy), written);
+    written += toCopy;
+  }
+  return written === avail ? out : out.subarray(0, written);
+};
 var load = async ({ coreURL: _coreURL, wasmURL: _wasmURL, workerURL: _workerURL }) => {
   const first = !ffmpeg;
   try {
@@ -59,6 +105,22 @@ var load = async ({ coreURL: _coreURL, wasmURL: _wasmURL, workerURL: _workerURL 
     type: FFMessageType.PROGRESS,
     data
   }));
+  if (ffmpeg.FS && ffmpeg.FS.filesystems && ffmpeg.FS.filesystems.WORKERFS && !ffmpeg.FS.filesystems.WORKERFS.__nexusPatched) {
+    const wf = ffmpeg.FS.filesystems.WORKERFS;
+    const origRead = wf.stream_ops.read;
+    wf.stream_ops.read = function(stream, buffer, offset, length, position) {
+      const contents = stream && stream.node && stream.node.contents;
+      if (contents && contents.__nexusRangeUrl) {
+        if (position >= stream.node.size)
+          return 0;
+        const bytes = readNexusRangeChunk(contents.__nexusRangeUrl, stream.node.size, position, length);
+        buffer.set(bytes, offset);
+        return bytes.length;
+      }
+      return origRead.call(this, stream, buffer, offset, length, position);
+    };
+    wf.__nexusPatched = true;
+  }
   return first;
 };
 var exec = ({ args, timeout = -1 }) => {

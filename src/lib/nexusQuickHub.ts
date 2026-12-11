@@ -26,6 +26,9 @@ import { initLineTheme, openLineColorModal } from './nexusLineTheme';
 import { initLetterTheme, openLetterColorModal } from './nexusTextTheme';
 import { openVideoToMp3Modal } from './nexusVideoToMp3';
 import { openUrlDownloaderModal } from './nexusUrlDownloader';
+import { openDataSaverModal } from './nexusDataSaver';
+import { initNexusFileOpener, requestSetAsMainOpener } from './nexusFileOpener';
+import { initPcWorkflow, openPcWorkflowModal } from './nexusPcWorkflow';
 import { resolveApiUrl } from './apkBridge';
 
 export type HubSectionId =
@@ -49,7 +52,9 @@ export interface HubFileEntry {
   category?: string;
   extension?: string;
   nativeUrl?: string;
+  nativePath?: string;
   durationSec?: number;
+  file?: File;
 }
 
 export interface HubTrackMeta {
@@ -128,6 +133,9 @@ export interface HubAppSnapshot {
   uploadToFolder: (folderPath: string, files: FileList, opts?: { allowVideos?: boolean }) => void;
   createFolder: (parentPath: string, name: string) => void;
   getVideoFile?: (entry: HubFileEntry) => Promise<File | Blob | null>;
+  injectAndOpenEntry?: (entry: HubFileEntry) => void;
+  onExportStandaloneHtml?: () => void;
+  openFolderPicker?: () => void;
   showToast: (msg: string) => void;
 }
 
@@ -173,6 +181,7 @@ let appState: HubAppSnapshot | null = null;
 let deControls: HubDeControls | null = null;
 let edControls: HubEdControls | null = null;
 let pendingVideoEntry: HubFileEntry | null = null;
+let pendingAudioMatch: { id: string; name: string; size: number } | null = null;
 let pendingEdFolder: { path: string; filter?: string } | null = null;
 
 let activeModalSection: HubSectionId | 'ai' | null = null;
@@ -2673,6 +2682,85 @@ function computeSnapshotSignature(s: HubAppSnapshot): string {
 function syncAppState(snapshot: HubAppSnapshot): void {
   appState = snapshot;
   syncAudioPlayCounts(snapshot.audioEntries, snapshot.trackMetaMap);
+
+  initNexusFileOpener({
+    openPdf: (entry: HubFileEntry) => {
+      closeModal();
+      const existing = snapshot.pdfEntries.find(
+        (p) => (entry.nativePath && p.nativePath === entry.nativePath) || (p.name === entry.name && p.size === entry.size)
+      );
+      if (existing) {
+        snapshot.openPdf(existing);
+        snapshot.setWorkspace('pdf');
+        return;
+      }
+      if (entry.file) {
+        try {
+          const dt = new DataTransfer();
+          dt.items.add(entry.file);
+          snapshot.uploadToFolder('Opened Externally', dt.files, { allowVideos: true });
+        } catch {
+          // ignore DataTransfer fallback
+        }
+      }
+      if (snapshot.injectAndOpenEntry) {
+        snapshot.injectAndOpenEntry(entry);
+      } else {
+        snapshot.openPdf(entry);
+        snapshot.setWorkspace('pdf');
+      }
+    },
+    openAudio: (entry: HubFileEntry) => {
+      closeModal();
+      const existing = snapshot.audioEntries.find(
+        (a) => (entry.nativePath && a.nativePath === entry.nativePath) || (a.name === entry.name && a.size === entry.size)
+      );
+      if (existing) {
+        const queue = snapshot.audioEntries.map((a) => a.id);
+        snapshot.playAudioTrack(existing.id, queue.length ? queue : [existing.id]);
+        snapshot.setWorkspace('audio');
+        return;
+      }
+      if (entry.file) {
+        try {
+          const dt = new DataTransfer();
+          dt.items.add(entry.file);
+          pendingAudioMatch = { id: entry.id, name: entry.name, size: entry.size };
+          snapshot.uploadToFolder('Opened Externally', dt.files, { allowVideos: true });
+          snapshot.setWorkspace('audio');
+          return;
+        } catch {
+          // ignore
+        }
+      }
+      if (snapshot.injectAndOpenEntry) {
+        snapshot.injectAndOpenEntry(entry);
+      } else {
+        snapshot.playAudioTrack(entry.id, [entry.id]);
+        snapshot.setWorkspace('audio');
+      }
+    },
+    openVideo: (entry: HubFileEntry) => {
+      playOrOpenEntry({ ...entry, category: 'video' });
+    },
+    showToast: (msg: string) => snapshot.showToast(msg),
+  });
+
+  if (pendingAudioMatch) {
+    const matchTarget = pendingAudioMatch;
+    const found = snapshot.audioEntries.find(
+      (a) => a.id === matchTarget.id || (a.name === matchTarget.name && a.size === matchTarget.size)
+    );
+    if (found) {
+      pendingAudioMatch = null;
+      const queue = snapshot.audioEntries.map((a) => a.id);
+      setTimeout(() => {
+        appState?.playAudioTrack(found.id, queue.length ? queue : [found.id]);
+        appState?.setWorkspace('audio');
+      }, 0);
+    }
+  }
+
   const sig = computeSnapshotSignature(snapshot);
   if (sig === lastStateSignature) return;
   lastStateSignature = sig;
@@ -2924,6 +3012,109 @@ export function initNexusQuickHub(): void {
     return false;
   }
 
+  initPcWorkflow({
+    togglePlayPause: () => {
+      const vc = (window as any).__NEXUS_VIDEO_PLAYER_CONTROLS__;
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      if (vc?.togglePlayPause) vc.togglePlayPause();
+      else ac?.togglePlayPause?.();
+    },
+    seekDelta: (deltaSec: number) => {
+      const vc = (window as any).__NEXUS_VIDEO_PLAYER_CONTROLS__;
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      if (vc?.seekDelta) vc.seekDelta(deltaSec);
+      else ac?.seekDelta?.(deltaSec);
+    },
+    adjustVolume: (delta: number) => {
+      const vc = (window as any).__NEXUS_VIDEO_PLAYER_CONTROLS__;
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      if (vc?.adjustVolume) vc.adjustVolume(delta);
+      else ac?.adjustVolume?.(delta);
+    },
+    toggleMute: () => {
+      const vc = (window as any).__NEXUS_VIDEO_PLAYER_CONTROLS__;
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      if (vc?.toggleMute) vc.toggleMute();
+      else ac?.toggleMute?.();
+    },
+    toggleFullscreen: () => {
+      const vc = (window as any).__NEXUS_VIDEO_PLAYER_CONTROLS__;
+      if (vc?.toggleFullscreen) {
+        vc.toggleFullscreen();
+        return;
+      }
+      try {
+        if (document.fullscreenElement) {
+          void document.exitFullscreen();
+        } else {
+          void document.documentElement.requestFullscreen?.();
+        }
+      } catch {
+        // ignore
+      }
+    },
+    togglePiP: () => {
+      const vc = (window as any).__NEXUS_VIDEO_PLAYER_CONTROLS__;
+      vc?.togglePiP?.();
+    },
+    openSearch: () => {
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      if (ac?.openSearch) ac.openSearch();
+      else openSection('history');
+    },
+    openBrowser: () => openSection('browser'),
+    openSettings: () => appState?.openPermissions?.(),
+    onImportFiles: (files: FileList | File[]) => {
+      const list = Array.from(files || []);
+      if (list.length === 0) return;
+      try {
+        const dt = new DataTransfer();
+        for (const f of list) dt.items.add(f);
+        appState?.uploadToFolder('', dt.files, { allowVideos: true });
+      } catch {
+        // ignore
+      }
+      if (list.length === 1) {
+        const f = list[0];
+        const ext = (f.name.split('.').pop() || '').toLowerCase();
+        const mime = (f.type || '').toLowerCase();
+        if (mime.includes('pdf') || ext === 'pdf') {
+          const entry: HubFileEntry = {
+            id: `local:${f.name}:${f.size}`,
+            name: f.name,
+            size: f.size,
+            lastModified: f.lastModified || Date.now(),
+            mimeType: f.type || 'application/pdf',
+            category: 'pdf',
+            extension: 'pdf',
+            file: f,
+          };
+          appState?.injectAndOpenEntry ? appState.injectAndOpenEntry(entry) : appState?.openPdf(entry);
+        } else if (
+          mime.startsWith('video/') ||
+          ['mkv', 'mp4', 'webm', 'mov', 'avi', 'm4v', 'ts'].includes(ext)
+        ) {
+          playOrOpenEntry({
+            id: `local:${f.name}:${f.size}`,
+            name: f.name,
+            size: f.size,
+            lastModified: f.lastModified || Date.now(),
+            mimeType: f.type || 'video/mp4',
+            category: 'video',
+            extension: ext,
+            file: f,
+          });
+        } else if (
+          mime.startsWith('audio/') ||
+          ['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'opus', 'mka'].includes(ext)
+        ) {
+          pendingAudioMatch = { id: `local:${f.name}:${f.size}`, name: f.name, size: f.size };
+        }
+      }
+    },
+    showToast: (msg: string) => appState?.showToast(msg),
+  });
+
   (window as any).__NEXUS_HUB__ = {
     syncAppState,
     syncDeControls,
@@ -2933,6 +3124,20 @@ export function initNexusQuickHub(): void {
     mountMostPlayedPanel,
     openLineColorModal,
     openLetterColorModal,
+    openDataSaverModal: () => openDataSaverModal((msg) => appState?.showToast(msg)),
+    openPcWorkflowModal: (opts?: any) =>
+      openPcWorkflowModal({
+        onDownloadOfflineHtml: opts?.onDownloadOfflineHtml || appState?.onExportStandaloneHtml,
+        onOpenFolderPicker: opts?.onOpenFolderPicker || appState?.openFolderPicker,
+        onSetMainOpener:
+          opts?.onSetMainOpener ||
+          (() => void requestSetAsMainOpener((m) => appState?.showToast(m))),
+        onToast: opts?.onToast || ((m: string) => appState?.showToast(m)),
+      }),
+    requestSetAsMainOpener: (cb?: (m: string) => void) =>
+      void requestSetAsMainOpener(cb || ((m) => appState?.showToast(m))),
+    initNexusFileOpener,
+    initPcWorkflow,
     openVideoToMp3,
     openUrlDownloader,
     openSection,

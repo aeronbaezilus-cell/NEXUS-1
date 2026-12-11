@@ -1,6 +1,8 @@
 import { resolveApiUrl } from './apkBridge';
+import { shouldAvoidRemoteVideoUpload } from './nexusDataSaver';
 import {
   checkServerVideoAvailable,
+  getVideoWorkerSource,
   probeVideoHeaderQuick,
   SERVER_MAX_FILE_BYTES,
   uploadToServerSession,
@@ -16,6 +18,7 @@ export interface VideoToMp3Entry {
   mimeType?: string;
   extension?: string;
   folderPath?: string;
+  nativePath?: string;
   nativeUrl?: string;
   durationSec?: number;
   file?: File;
@@ -365,6 +368,7 @@ export function openVideoToMp3Modal(
           lastModified: initialEntry.lastModified,
           mimeType: initialEntry.mimeType,
           file: initialEntry.file,
+          nativePath: initialEntry.nativePath,
           nativeUrl: initialEntry.nativeUrl,
           durationSec: initialEntry.durationSec,
         },
@@ -498,137 +502,13 @@ export function openVideoToMp3Modal(
     const signal = activeAbort.signal;
     render();
 
-    try {
-      const serverReady = await checkServerVideoAvailable();
-      if (!serverReady) {
-        throw new Error(
-          'Audio conversion server is offline. Connect to the app server to convert videos into MP3.',
-        );
-      }
+    const cleanStem = sanitizeOutputStem(outputTitle || selected.entry.name);
+    const bitrateKbps = Number.parseInt(bitrate, 10) || 192;
 
-      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-      stageLabel = 'Reading video file...';
-      progressPct = 8;
-      render();
-
-      let blob: File | Blob | null = selected.entry.file ?? null;
-      if (!blob && deps.getVideoFile) {
-        blob = await deps.getVideoFile(selected.entry as VideoToMp3Entry);
-      }
-      if (!blob && selected.entry.nativeUrl) {
-        stageLabel = 'Downloading stream for MP3 extraction...';
-        progressPct = 12;
-        render();
-        const streamRes = await fetch(resolveApiUrl(selected.entry.nativeUrl), { signal });
-        if (!streamRes.ok) {
-          throw new Error(`Could not fetch stream (${streamRes.status}).`);
-        }
-        blob = await streamRes.blob();
-      }
-
-      if (!blob || blob.size <= 0) {
-        throw new Error(
-          'Could not read this video file from storage. Try choosing it directly with "Choose Video File".',
-        );
-      }
-      if (blob.size > SERVER_MAX_FILE_BYTES) {
-        throw new Error('This video exceeds the 1.5 GB maximum conversion size.');
-      }
-
-      const uploadEntry: VideoEntryLike = {
-        ...selected.entry,
-        size: blob.size,
-      };
-
-      const { sessionId, probe } = await uploadToServerSession(
-        uploadEntry,
-        blob,
-        signal,
-        (p) => {
-          if (closed || signal.aborted) return;
-          stageLabel =
-            p.stage === 'probing'
-              ? 'Inspecting audio tracks...'
-              : 'Preparing video audio...';
-          progressPct = Math.min(58, Math.max(10, p.progress));
-          renderProgressOnly();
-        },
-      );
-
-      if (closed || signal.aborted) return;
-      probeData = probe;
-
-      if (!probe.audioStreams || probe.audioStreams.length === 0) {
-        throw new Error('This video has no audio track to convert to MP3.');
-      }
-
-      const safeTrackIdx = Math.min(
-        Math.max(0, audioTrack),
-        probe.audioStreams.length - 1,
-      );
-      const cleanStem = sanitizeOutputStem(outputTitle || selected.entry.name);
-      const query = new URLSearchParams({
-        bitrate,
-        audioTrack: String(safeTrackIdx),
-        title: cleanStem,
-      });
-
-      stageLabel = `Encoding ${bitrate.replace('k', ' kbps')} MP3...`;
-      progressPct = 62;
-      renderProgressOnly();
-
-      let downloadUrl = '';
-      let downloadName = `${cleanStem}.mp3`;
-
-      while (true) {
-        if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-        const prepRes = await fetch(
-          resolveApiUrl(
-            `/api/video/session/${encodeURIComponent(sessionId)}/to-mp3?${query.toString()}`,
-          ),
-          { method: 'POST', signal },
-        );
-        const payload = (await prepRes.json()) as {
-          status?: 'running' | 'ready' | 'error';
-          progress?: number;
-          url?: string;
-          downloadName?: string;
-          error?: string;
-        };
-        if (!prepRes.ok) {
-          throw new Error(payload.error || `MP3 conversion failed (${prepRes.status}).`);
-        }
-        if (payload.status === 'error') {
-          throw new Error(payload.error || 'FFmpeg could not convert this audio track.');
-        }
-        if (payload.status === 'ready' && payload.url) {
-          downloadUrl = payload.url;
-          if (payload.downloadName) downloadName = payload.downloadName;
-          break;
-        }
-        const encPct = Math.min(95, 62 + Math.round((payload.progress || 0) * 0.33));
-        progressPct = encPct;
-        stageLabel = `Encoding ${bitrate.replace('k', ' kbps')} MP3 (${payload.progress || 0}%)...`;
-        renderProgressOnly();
-        await new Promise((r) => setTimeout(r, 200));
-      }
-
-      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-      stageLabel = 'Finalizing MP3 file...';
-      progressPct = 97;
-      renderProgressOnly();
-
-      const mp3Res = await fetch(resolveApiUrl(downloadUrl), { signal });
-      if (!mp3Res.ok) {
-        throw new Error(`Could not fetch converted MP3 (${mp3Res.status}).`);
-      }
-      const mp3Blob = await mp3Res.blob();
-      if (mp3Blob.size <= 0) {
-        throw new Error('Converted MP3 file is empty.');
-      }
-
-      const finalName = downloadName.toLowerCase().endsWith('.mp3')
-        ? downloadName
+    const finalizeMp3Result = (mp3Blob: Blob, downloadName?: string) => {
+      const baseName = downloadName || `${cleanStem}.mp3`;
+      const finalName = baseName.toLowerCase().endsWith('.mp3')
+        ? baseName
         : `${cleanStem}.mp3`;
       const mp3File = new File([mp3Blob], finalName, {
         type: 'audio/mpeg',
@@ -644,6 +524,361 @@ export function openVideoToMp3Modal(
       progressPct = 100;
       stageLabel = 'MP3 ready!';
       deps.onToast?.(`Converted "${finalName}"`);
+    };
+
+    const resolveFullBlob = async (): Promise<File | Blob | null> => {
+      let blob: File | Blob | null = selected?.entry.file ?? null;
+      if (!blob && selected && deps.getVideoFile) {
+        blob = await deps.getVideoFile(selected.entry as VideoToMp3Entry);
+      }
+      if (!blob && selected?.entry.nativeUrl) {
+        stageLabel = 'Reading video stream...';
+        progressPct = Math.max(progressPct, 12);
+        renderProgressOnly();
+        const streamRes = await fetch(resolveApiUrl(selected.entry.nativeUrl), { signal });
+        if (!streamRes.ok) {
+          throw new Error(`Could not fetch stream (${streamRes.status}).`);
+        }
+        blob = await streamRes.blob();
+      }
+      return blob;
+    };
+
+    const convertOfflineWasmMp3 = async () => {
+      if (!selected) throw new Error('No video selected.');
+      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+
+      const bridge = (
+        window as unknown as {
+          __KURODECK_VIDEO_BRIDGE__?: {
+            getFFmpeg?: () => Promise<any>;
+            workerFs?: any;
+            getFile?: (entry: VideoEntryLike) => Promise<File | Blob | null>;
+            getVideoWorkerSource?: typeof getVideoWorkerSource;
+          };
+        }
+      ).__KURODECK_VIDEO_BRIDGE__;
+
+      if (!bridge?.getFFmpeg || !bridge?.workerFs) {
+        throw new Error('Offline audio encoder is still initializing. Please try again in a moment.');
+      }
+
+      stageLabel = 'Preparing on-device offline MP3 encoder...';
+      progressPct = 14;
+      renderProgressOnly();
+
+      const workerSourceResolver = bridge.getVideoWorkerSource || getVideoWorkerSource;
+      let workerSource: unknown = await workerSourceResolver(selected.entry, async (en) => {
+        if (en.file) return en.file;
+        if (deps.getVideoFile) {
+          const f = await deps.getVideoFile(en as VideoToMp3Entry);
+          if (f) return f;
+        }
+        return (await bridge.getFile?.(en)) ?? null;
+      });
+
+      if (!workerSource) {
+        const fallbackBlob = await resolveFullBlob();
+        if (fallbackBlob && fallbackBlob.size > 0) {
+          workerSource = fallbackBlob;
+        }
+      }
+
+      if (!workerSource) {
+        throw new Error(
+          'Could not read this video file from storage. Try choosing it with "Choose Video File".',
+        );
+      }
+
+      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+      stageLabel = 'Loading offline audio decoder...';
+      progressPct = 22;
+      renderProgressOnly();
+
+      const ffmpeg = await bridge.getFFmpeg();
+      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+
+      const mountDir = `/v2m_${Date.now()}`;
+      const rawExt = (selected.entry.name.split('.').pop() || 'mkv').replace(/[^a-z0-9]/gi, '') || 'mkv';
+      const inName = `input.${rawExt}`;
+      const inputPath = `${mountDir}/${inName}`;
+      const outPath = `/v2m_out_${Date.now()}.mp3`;
+      const safeTrackIdx = probeData?.audioStreams?.length
+        ? Math.min(Math.max(0, audioTrack), probeData.audioStreams.length - 1)
+        : Math.max(0, audioTrack);
+
+      const onProgress = (evt: { progress?: number }) => {
+        if (closed || signal.aborted) return;
+        const raw = Number(evt?.progress);
+        if (!Number.isFinite(raw) || raw < 0) return;
+        const frac = Math.min(1, Math.max(0, raw));
+        const pct = Math.min(95, 28 + Math.round(frac * 67));
+        if (pct > progressPct) {
+          progressPct = pct;
+          stageLabel = `Converting offline ${bitrateKbps} kbps MP3 (${Math.round(frac * 100)}%)...`;
+          renderProgressOnly();
+        }
+      };
+
+      stageLabel = `Converting offline ${bitrateKbps} kbps MP3...`;
+      progressPct = 28;
+      renderProgressOnly();
+
+      try {
+        try {
+          ffmpeg.on?.('progress', onProgress);
+        } catch {
+          // ignore if listener API differs
+        }
+
+        await ffmpeg.createDir(mountDir).catch(() => {});
+        await ffmpeg.mount(
+          bridge.workerFs,
+          { blobs: [{ name: inName, data: workerSource }] },
+          mountDir,
+        );
+
+        const attempts: string[][] = [
+          [
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-y',
+            '-probesize',
+            '15000000',
+            '-analyzeduration',
+            '5000000',
+            '-i',
+            inputPath,
+            '-map',
+            `0:a:${safeTrackIdx}?`,
+            '-vn',
+            '-sn',
+            '-dn',
+            '-ac',
+            '2',
+            '-ar',
+            '44100',
+            '-c:a',
+            'libmp3lame',
+            '-b:a',
+            bitrate,
+            outPath,
+          ],
+          [
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-y',
+            '-probesize',
+            '25000000',
+            '-analyzeduration',
+            '8000000',
+            '-i',
+            inputPath,
+            '-map',
+            '0:a?',
+            '-vn',
+            '-sn',
+            '-dn',
+            '-ac',
+            '2',
+            '-ar',
+            '44100',
+            '-c:a',
+            'libmp3lame',
+            '-b:a',
+            bitrate,
+            outPath,
+          ],
+          [
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-y',
+            '-i',
+            inputPath,
+            '-map',
+            '0:a?',
+            '-vn',
+            '-sn',
+            '-dn',
+            '-ac',
+            '2',
+            '-c:a',
+            'libmp3lame',
+            '-q:a',
+            '2',
+            outPath,
+          ],
+        ];
+
+        let mp3Bytes: Uint8Array | null = null;
+        for (const args of attempts) {
+          if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+          try {
+            await ffmpeg.deleteFile(outPath).catch(() => {});
+            const code = await ffmpeg.exec(args, undefined, { signal });
+            if (code === 0) {
+              const read = await ffmpeg.readFile(outPath);
+              if (read instanceof Uint8Array && read.byteLength > 256) {
+                mp3Bytes = read;
+                break;
+              }
+            }
+          } catch (execErr) {
+            if (signal.aborted || (execErr as Error)?.name === 'AbortError') {
+              throw new DOMException('Cancelled', 'AbortError');
+            }
+          }
+        }
+
+        if (!mp3Bytes || mp3Bytes.byteLength === 0) {
+          throw new Error('This video has no decodable audio track to convert to MP3.');
+        }
+
+        if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+        const copy = new Uint8Array(mp3Bytes.byteLength);
+        copy.set(mp3Bytes);
+        finalizeMp3Result(new Blob([copy.buffer], { type: 'audio/mpeg' }), `${cleanStem}.mp3`);
+      } finally {
+        try {
+          ffmpeg.off?.('progress', onProgress);
+        } catch {
+          // ignore
+        }
+        await ffmpeg.deleteFile(outPath).catch(() => {});
+        await ffmpeg.unmount(mountDir).catch(() => {});
+        await ffmpeg.deleteDir(mountDir).catch(() => {});
+      }
+    };
+
+    try {
+      const avoidRemote = shouldAvoidRemoteVideoUpload();
+      const entrySize = selected.entry.size || 0;
+      const canTryServer =
+        !avoidRemote &&
+        (entrySize === 0 || entrySize <= SERVER_MAX_FILE_BYTES) &&
+        (await checkServerVideoAvailable());
+
+      let convertedOnServer = false;
+      if (canTryServer) {
+        try {
+          if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+          stageLabel = 'Reading video file...';
+          progressPct = 8;
+          render();
+
+          const blob = await resolveFullBlob();
+          if (blob && blob.size > 0 && blob.size <= SERVER_MAX_FILE_BYTES) {
+            const uploadEntry: VideoEntryLike = {
+              ...selected.entry,
+              size: blob.size,
+            };
+
+            const { sessionId, probe } = await uploadToServerSession(
+              uploadEntry,
+              blob,
+              signal,
+              (p) => {
+                if (closed || signal.aborted) return;
+                stageLabel =
+                  p.stage === 'probing'
+                    ? 'Inspecting audio tracks...'
+                    : 'Preparing video audio...';
+                progressPct = Math.min(58, Math.max(10, p.progress));
+                renderProgressOnly();
+              },
+            );
+
+            if (closed || signal.aborted) return;
+            probeData = probe;
+
+            if (!probe.audioStreams || probe.audioStreams.length === 0) {
+              throw new Error('This video has no audio track to convert to MP3.');
+            }
+
+            const safeTrackIdx = Math.min(
+              Math.max(0, audioTrack),
+              probe.audioStreams.length - 1,
+            );
+            const query = new URLSearchParams({
+              bitrate,
+              audioTrack: String(safeTrackIdx),
+              title: cleanStem,
+            });
+
+            stageLabel = `Encoding ${bitrate.replace('k', ' kbps')} MP3...`;
+            progressPct = 62;
+            renderProgressOnly();
+
+            let downloadUrl = '';
+            let downloadName = `${cleanStem}.mp3`;
+
+            while (true) {
+              if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+              const prepRes = await fetch(
+                resolveApiUrl(
+                  `/api/video/session/${encodeURIComponent(sessionId)}/to-mp3?${query.toString()}`,
+                ),
+                { method: 'POST', signal },
+              );
+              const payload = (await prepRes.json()) as {
+                status?: 'running' | 'ready' | 'error';
+                progress?: number;
+                url?: string;
+                downloadName?: string;
+                error?: string;
+              };
+              if (!prepRes.ok) {
+                throw new Error(payload.error || `MP3 conversion failed (${prepRes.status}).`);
+              }
+              if (payload.status === 'error') {
+                throw new Error(payload.error || 'FFmpeg could not convert this audio track.');
+              }
+              if (payload.status === 'ready' && payload.url) {
+                downloadUrl = payload.url;
+                if (payload.downloadName) downloadName = payload.downloadName;
+                break;
+              }
+              const encPct = Math.min(95, 62 + Math.round((payload.progress || 0) * 0.33));
+              progressPct = encPct;
+              stageLabel = `Encoding ${bitrate.replace('k', ' kbps')} MP3 (${payload.progress || 0}%)...`;
+              renderProgressOnly();
+              await new Promise((r) => setTimeout(r, 200));
+            }
+
+            if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+            stageLabel = 'Finalizing MP3 file...';
+            progressPct = 97;
+            renderProgressOnly();
+
+            const mp3Res = await fetch(resolveApiUrl(downloadUrl), { signal });
+            if (!mp3Res.ok) {
+              throw new Error(`Could not fetch converted MP3 (${mp3Res.status}).`);
+            }
+            const mp3Blob = await mp3Res.blob();
+            if (mp3Blob.size <= 0) {
+              throw new Error('Converted MP3 file is empty.');
+            }
+            finalizeMp3Result(mp3Blob, downloadName);
+            convertedOnServer = true;
+          }
+        } catch (srvErr) {
+          if (signal.aborted || (srvErr as Error)?.name === 'AbortError') {
+            throw srvErr;
+          }
+          if (srvErr instanceof Error && srvErr.message.includes('no audio track')) {
+            throw srvErr;
+          }
+          // Fall back seamlessly to 100% offline on-device WASM MP3 extraction
+          convertedOnServer = false;
+        }
+      }
+
+      if (!convertedOnServer) {
+        await convertOfflineWasmMp3();
+      }
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') {
         errorMsg = '';
@@ -721,7 +956,7 @@ export function openVideoToMp3Modal(
     h2.textContent = 'Video to MP3';
     const sub = document.createElement('p');
     sub.className = 'nv2m-subtitle';
-    sub.textContent = 'Extract audio track into MP3 & save to Songs or download';
+    sub.textContent = 'Works offline on-device & online · Save to Songs or download';
     titles.appendChild(h2);
     titles.appendChild(sub);
     headLeft.appendChild(titles);
@@ -856,6 +1091,7 @@ export function openVideoToMp3Modal(
                 lastModified: v.lastModified,
                 mimeType: v.mimeType,
                 file: v.file,
+                nativePath: v.nativePath,
                 nativeUrl: v.nativeUrl,
                 durationSec: dur,
               },

@@ -5,6 +5,7 @@
  */
 
 import { resolveApiUrl } from './apkBridge';
+import { getBrowserScreencastQuality, isDataSaverActive } from './nexusDataSaver';
 
 export type BrowserProfileId = 'brave' | 'google';
 
@@ -1330,10 +1331,14 @@ function renderLiveBrowserView(shell: HTMLElement, modalRootEl: HTMLElement, dep
   const vpFrame = document.createElement('div');
   vpFrame.className = 'nb-viewport-frame';
 
+  const getMjpegStreamUrl = () =>
+    resolveApiUrl(
+      `/api/browser/mjpeg/${activeProfile}?t=${Date.now()}${isDataSaverActive() ? '&saver=1' : ''}`,
+    );
   const vpImg = document.createElement('img');
   vpImg.className = 'nb-viewport-img';
   vpImg.alt = `${activeProfile === 'brave' ? 'Brave Browser' : 'Google Browser'} live site window`;
-  vpImg.src = resolveApiUrl(`/api/browser/mjpeg/${activeProfile}?t=${Date.now()}`);
+  vpImg.src = getMjpegStreamUrl();
   vpFrame.appendChild(vpImg);
   vpWrap.appendChild(vpFrame);
   shell.appendChild(vpWrap);
@@ -1771,18 +1776,35 @@ function renderLiveBrowserView(shell: HTMLElement, modalRootEl: HTMLElement, dep
     }
   })();
 
-  statusPollTimer = window.setInterval(async () => {
+  const scheduleStatusPoll = () => {
+    stopBrowserWindowPolling();
+    const { pollMs } = getBrowserScreencastQuality();
+    statusPollTimer = window.setInterval(async () => {
+      if (!modalRootEl.isConnected || viewMode !== 'browser') {
+        stopBrowserWindowPolling();
+        window.removeEventListener('nexus-data-mode-change', onDataModeChange);
+        return;
+      }
+      try {
+        const st = await apiJson<BrowserStatePayload>(`/api/browser/state?profile=${encodeURIComponent(activeProfile)}`);
+        if (modalRootEl.isConnected && viewMode === 'browser') {
+          applyStateUpdate(st);
+        }
+      } catch {
+        // ignore transient polls
+      }
+    }, pollMs);
+  };
+
+  const onDataModeChange = () => {
     if (!modalRootEl.isConnected || viewMode !== 'browser') {
-      stopBrowserWindowPolling();
+      window.removeEventListener('nexus-data-mode-change', onDataModeChange);
       return;
     }
-    try {
-      const st = await apiJson<BrowserStatePayload>(`/api/browser/state?profile=${encodeURIComponent(activeProfile)}`);
-      if (modalRootEl.isConnected && viewMode === 'browser') {
-        applyStateUpdate(st);
-      }
-    } catch {
-      // ignore transient polls
-    }
-  }, 2400);
+    vpImg.src = getMjpegStreamUrl();
+    scheduleStatusPoll();
+  };
+
+  window.addEventListener('nexus-data-mode-change', onDataModeChange);
+  scheduleStatusPoll();
 }
