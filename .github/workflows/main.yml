@@ -1,4 +1,4 @@
-name: Build PC & Windows App
+name: Build Android APK
 
 on:
   push:
@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 jobs:
-  build-windows-pc:
-    name: Build NEXUS #1 Windows PC App
-    runs-on: windows-latest
+  build-apk:
+    name: Build NEXUS #1 APK
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -24,34 +24,49 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
       - name: Install dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
-      - name: Build NEXUS #1 PC & Windows Bundle
-        run: npm run build:pc
+      - name: Build offline web bundle for Android
+        run: npm run build:apk-web
 
-      - name: Package Windows Desktop App (.exe)
-        shell: pwsh
+      - name: Generate and sync Android Capacitor project
         run: |
-          New-Item -ItemType Directory -Force -Path pc-packager-tmp | Out-Null
-          Push-Location pc-packager-tmp
-          npm init -y | Out-Null
-          npm install --no-audit --no-fund electron @electron/packager | Out-Null
-          Pop-Location
-          node -e "const mod = require('./pc-packager-tmp/node_modules/@electron/packager'); const packager = typeof mod === 'function' ? mod : (mod.packager || mod.default); Promise.resolve(packager({ dir: 'pc-dist/app', name: 'NEXUS #1', platform: 'win32', arch: 'x64', icon: 'pc-dist/nexus-icon.ico', out: 'pc-out', overwrite: true, asar: false })).then((paths) => console.log('Packaged:', paths)).catch((err) => { console.error(err); process.exit(1); });"
-          Compress-Archive -Path "pc-out\NEXUS #1-win32-x64\*" -DestinationPath "NEXUS-1-Windows-x64.zip" -Force
-          Compress-Archive -Path "pc-dist\portable\*" -DestinationPath "NEXUS-1-PC-Portable.zip" -Force
+          [ -d android ] || npx cap add android
+          npx cap sync android
+          node scripts/configure-android-project.mjs
 
-      - name: Upload NEXUS #1 Windows App (.exe)
+      - name: Compile Android Debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Stage downloadable APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk NEXUS-1-debug.apk
+
+      - name: Upload NEXUS-1-debug.apk artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEXUS-1-Windows-PC-App
-          path: NEXUS-1-Windows-x64.zip
-          retention-days: 30
-
-      - name: Upload NEXUS #1 Portable PC Package
-        uses: actions/upload-artifact@v4
-        with:
-          name: NEXUS-1-PC-Portable
-          path: NEXUS-1-PC-Portable.zip
+          name: NEXUS-1-APK
+          path: NEXUS-1-debug.apk
           retention-days: 30
