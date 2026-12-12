@@ -1,4 +1,4 @@
-name: Build PC & Windows App
+name: Build Android APK
 
 on:
   push:
@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 jobs:
-  build-windows-pc:
-    name: Build NEXUS #1 Windows PC App
-    runs-on: windows-latest
+  build-apk:
+    name: Build NEXUS #1 Android APK
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -24,161 +24,59 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
+
       - name: Install project dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
-      - name: Build NEXUS PC bundle
-        run: npm run build:pc
+      - name: Build offline web bundle for Android
+        run: npm run build:apk-web
 
-      - name: Verify staged desktop files
-        shell: pwsh
+      - name: Create or synchronize Capacitor Android project
         run: |
-          $ErrorActionPreference = 'Stop'
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
 
-          if (-not (Test-Path 'pc-dist/app/index.html')) {
-            throw 'Missing pc-dist/app/index.html. The PC bundle step did not create the desktop app.'
-          }
+      - name: Apply NEXUS Android configuration
+        run: node scripts/configure-android-project.mjs
 
-          if (-not (Test-Path 'pc-dist/app/electron-main.cjs')) {
-            throw 'Missing pc-dist/app/electron-main.cjs.'
-          }
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-          if (-not (Test-Path 'pc-dist/portable/nexus-1.html')) {
-            throw 'Missing pc-dist/portable/nexus-1.html.'
-          }
-
-          Write-Host 'Desktop and portable bundle files verified.'
-
-      - name: Install Electron Packager in an isolated folder
-        shell: pwsh
+      - name: Build Android Debug APK
+        working-directory: android
         run: |
-          $ErrorActionPreference = 'Stop'
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
-          if (Test-Path 'pc-packager-tmp') {
-            Remove-Item 'pc-packager-tmp' -Recurse -Force
-          }
-
-          New-Item -ItemType Directory -Force -Path 'pc-packager-tmp' | Out-Null
-          Push-Location 'pc-packager-tmp'
-
-          try {
-            npm init -y
-            if ($LASTEXITCODE -ne 0) {
-              throw "npm init failed with exit code $LASTEXITCODE"
-            }
-
-            npm install --no-audit --no-fund electron @electron/packager
-            if ($LASTEXITCODE -ne 0) {
-              throw "Installing Electron and @electron/packager failed with exit code $LASTEXITCODE"
-            }
-
-            if (-not (Test-Path 'node_modules/@electron/packager')) {
-              throw 'The @electron/packager package was not installed.'
-            }
-
-            if (-not (Test-Path 'node_modules/electron')) {
-              throw 'The electron package was not installed.'
-            }
-          }
-          finally {
-            Pop-Location
-          }
-
-      - name: Package Windows Desktop App
-        shell: pwsh
+      - name: Verify and stage APK
         run: |
-          $ErrorActionPreference = 'Stop'
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "Expected APK was not created: $APK_PATH"
+            echo "Available APK files:"
+            find android -type f -name "*.apk" -print || true
+            exit 1
+          fi
+          cp "$APK_PATH" NEXUS-1-debug.apk
+          ls -lh NEXUS-1-debug.apk
 
-          $packagerModule = Join-Path $PWD 'pc-packager-tmp/node_modules/@electron/packager'
-          $appDir = Join-Path $PWD 'pc-dist/app'
-          $outDir = Join-Path $PWD 'pc-out'
-          $iconPath = Join-Path $PWD 'pc-dist/nexus-icon.ico'
-
-          if (-not (Test-Path $appDir)) {
-            throw "Desktop app folder not found: $appDir"
-          }
-
-          if (Test-Path $outDir) {
-            Remove-Item $outDir -Recurse -Force
-          }
-
-          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-
-          @'
-          import { packager } from '@electron/packager';
-          import path from 'node:path';
-          import { fileURLToPath } from 'node:url';
-
-          const here = path.dirname(fileURLToPath(import.meta.url));
-          const options = {
-            dir: path.resolve(here, '../pc-dist/app'),
-            name: 'NEXUS-1',
-            executableName: 'NEXUS-1',
-            platform: 'win32',
-            arch: 'x64',
-            out: path.resolve(here, '../pc-out'),
-            overwrite: true,
-            asar: false
-          };
-
-          const fs = await import('node:fs');
-          const electronPackagePath = path.resolve(here, 'node_modules/electron/package.json');
-          const electronPackage = JSON.parse(fs.readFileSync(electronPackagePath, 'utf8'));
-          options.electronVersion = electronPackage.version;
-
-          const iconPath = path.resolve(here, '../pc-dist/nexus-icon.ico');
-          if (fs.existsSync(iconPath)) {
-            options.icon = iconPath;
-          }
-
-          const paths = await packager(options);
-          console.log('Packaged successfully:', paths);
-          '@ | Set-Content -Path 'pc-packager-tmp/run-packager.mjs' -Encoding utf8
-
-          Push-Location 'pc-packager-tmp'
-          try {
-            node run-packager.mjs
-            if ($LASTEXITCODE -ne 0) {
-              throw "Electron Packager failed with exit code $LASTEXITCODE"
-            }
-          }
-          finally {
-            Pop-Location
-          }
-
-          $builtDir = Get-ChildItem -Path 'pc-out' -Directory | Select-Object -First 1
-          if (-not $builtDir) {
-            throw 'Electron Packager completed without creating an output directory.'
-          }
-
-          $exe = Get-ChildItem -Path $builtDir.FullName -Filter '*.exe' -File | Select-Object -First 1
-          if (-not $exe) {
-            throw "No .exe was found in $($builtDir.FullName)."
-          }
-
-          Compress-Archive -Path (Join-Path $builtDir.FullName '*') -DestinationPath 'NEXUS-1-Windows-x64.zip' -Force
-
-          if (-not (Test-Path 'pc-dist/portable')) {
-            throw 'Portable PC folder is missing.'
-          }
-
-          Compress-Archive -Path 'pc-dist/portable/*' -DestinationPath 'NEXUS-1-PC-Portable.zip' -Force
-
-          Write-Host "Windows executable created: $($exe.FullName)"
-          Write-Host 'Windows and portable ZIP archives created.'
-
-      - name: Upload NEXUS Windows App
+      - name: Upload NEXUS-1 Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: NEXUS-1-Windows-PC-App
-          path: NEXUS-1-Windows-x64.zip
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload NEXUS Portable PC Package
-        uses: actions/upload-artifact@v4
-        with:
-          name: NEXUS-1-PC-Portable
-          path: NEXUS-1-PC-Portable.zip
+          name: NEXUS-1-APK
+          path: NEXUS-1-debug.apk
           if-no-files-found: error
           retention-days: 30
