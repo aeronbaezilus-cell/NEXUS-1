@@ -123,7 +123,38 @@ function main() {
         productName: 'NEXUS #1',
         version: '1.0.3',
         description: 'NEXUS #1 Desktop Media Player, File Manager & PDF Reader',
+        author: 'NEXUS',
+        license: 'MIT',
         main: 'electron-main.cjs',
+        build: {
+          appId: 'com.nexus1.desktop',
+          productName: 'NEXUS #1',
+          directories: {
+            output: '../dist-win',
+          },
+          files: ['**/*', '!node_modules/**'],
+          asar: false,
+          win: {
+            target: [
+              { target: 'nsis', arch: ['x64'] },
+              { target: 'portable', arch: ['x64'] },
+            ],
+            icon: 'icons/icon-512.png',
+            executableName: 'NEXUS-1',
+          },
+          nsis: {
+            oneClick: false,
+            perMachine: false,
+            allowToChangeInstallationDirectory: true,
+            createDesktopShortcut: true,
+            createStartMenuShortcut: true,
+            shortcutName: 'NEXUS #1',
+            artifactName: 'NEXUS-1-Setup-${version}.${ext}',
+          },
+          portable: {
+            artifactName: 'NEXUS-1-Portable-${version}.${ext}',
+          },
+        },
       },
       null,
       2,
