@@ -208,9 +208,6 @@ export function fileFingerprint(entry: VideoEntryLike): string {
 }
 
 export function isMkvOrComplexVideo(entry: VideoEntryLike): boolean {
-  if (entry.nativeUrl && entry.nativeUrl.includes('/api/browser/')) {
-    return false;
-  }
   const lower = entry.name.toLowerCase();
   if (/\.(mkv|ts|m2ts|mts|avi|wmv|flv|vob|mpg|mpeg|divx|xvid|hevc|h265|265|rmvb|rm)$/i.test(lower)) {
     return true;

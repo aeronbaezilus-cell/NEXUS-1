@@ -16,7 +16,6 @@ export interface PcWorkflowHandlers {
   toggleFullscreen: () => void;
   togglePiP: () => void;
   openSearch: () => void;
-  openBrowser: () => void;
   openSettings: () => void;
   onImportFiles: (files: FileList | File[]) => void;
   showToast: (msg: string) => void;
@@ -140,9 +139,6 @@ export function initPcWorkflow(handlers: PcWorkflowHandlers): () => void {
     } else if (key === 's') {
       e.preventDefault();
       handlers.openSearch();
-    } else if (key === 'b') {
-      e.preventDefault();
-      handlers.openBrowser();
     }
   };
 

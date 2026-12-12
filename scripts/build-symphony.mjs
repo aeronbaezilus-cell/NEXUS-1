@@ -216,44 +216,44 @@ async function main() {
   if (!html.includes(deSyncOrig)) throw new Error('Missing deSync hook point');
   html = html.replace(deSyncOrig, deSyncPatch);
 
-  // 17. Allow switching to Videos, Links, or Most played tab even when library is empty (keep Songs onboarding clean)
+  // 17. Allow switching to Videos or Most played tab even when library is empty (keep Songs onboarding clean)
   const deEmptyVidTabOrig = 'e.length===0&&t.length===0?w?';
-  const deEmptyVidTabPatch = 'e.length===0&&t.length===0&&an!==`videos`&&an!==`links`&&an!==`most-played`?w?';
+  const deEmptyVidTabPatch = 'e.length===0&&t.length===0&&an!==`videos`&&an!==`most-played`?w?';
   if (!html.includes(deEmptyVidTabOrig)) throw new Error('Missing deEmptyVidTab hook point');
   html = html.replace(deEmptyVidTabOrig, deEmptyVidTabPatch);
 
-  // 17b. Put Links & Most played tabs right alongside Audiobooks and Songs
+  // 17b. Put Most played tab right alongside Audiobooks and Songs (no Links or Queue tab)
   const ceOrig = 'var CE=[`videos`,`songs`,`audiobooks`,`recent`,`library`,`folders`,`artists`,`albums`,`queue`]';
-  const cePatch = 'var CE=[`videos`,`songs`,`audiobooks`,`links`,`most-played`,`recent`,`library`,`folders`,`artists`,`albums`,`queue`]';
+  const cePatch = 'var CE=[`videos`,`songs`,`audiobooks`,`most-played`,`recent`,`library`,`folders`,`artists`,`albums`]';
   if (!html.includes(ceOrig)) throw new Error('Missing CE tabs array hook point');
   html = html.replace(ceOrig, cePatch);
 
   const tabBarOrig =
     '{id:`audiobooks`,label:`Audiobooks`,icon:(0,$.jsx)(ge,{className:`h-3.5 w-3.5 shrink-0`})},{id:`recent`,label:`Recent`}';
   const tabBarPatch =
-    '{id:`audiobooks`,label:`Audiobooks`,icon:(0,$.jsx)(ge,{className:`h-3.5 w-3.5 shrink-0`})},{id:`links`,label:`Links`,icon:(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:[(0,$.jsx)(`path`,{d:`M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71`}),(0,$.jsx)(`path`,{d:`M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71`})]})},{id:`most-played`,label:`Most played`,icon:(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:[(0,$.jsx)(`line`,{x1:`6`,y1:`20`,x2:`6`,y2:`12`}),(0,$.jsx)(`line`,{x1:`12`,y1:`20`,x2:`12`,y2:`4`}),(0,$.jsx)(`line`,{x1:`18`,y1:`20`,x2:`18`,y2:`9`})]})},{id:`recent`,label:`Recent`}';
+    '{id:`audiobooks`,label:`Audiobooks`,icon:(0,$.jsx)(ge,{className:`h-3.5 w-3.5 shrink-0`})},{id:`most-played`,label:`Most played`,icon:(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:[(0,$.jsx)(`line`,{x1:`6`,y1:`20`,x2:`6`,y2:`12`}),(0,$.jsx)(`line`,{x1:`12`,y1:`20`,x2:`12`,y2:`4`}),(0,$.jsx)(`line`,{x1:`18`,y1:`20`,x2:`18`,y2:`9`})]})},{id:`recent`,label:`Recent`}';
   if (!html.includes(tabBarOrig)) throw new Error('Missing top tabBar Audiobooks/Recent hook point');
   html = html.replace(tabBarOrig, tabBarPatch);
 
-  // Shift indices 3..8 -> 5..10 in descending order before inserting Slide 3 (Links) and Slide 4 (Most played)
+  // Shift indices 3..8 -> 4..9 in descending order before inserting Slide 3 (Most played)
   for (const [oldIdx, newIdx] of [
-    ['qi-8', 'qi-10'],
-    ['qi-7', 'qi-9'],
-    ['qi-6', 'qi-8'],
-    ['qi-5', 'qi-7'],
-    ['qi-4', 'qi-6'],
-    ['qi-3', 'qi-5'],
+    ['qi-8', 'qi-9'],
+    ['qi-7', 'qi-8'],
+    ['qi-6', 'qi-7'],
+    ['qi-5', 'qi-6'],
+    ['qi-4', 'qi-5'],
+    ['qi-3', 'qi-4'],
   ]) {
     if (!html.includes(oldIdx)) throw new Error(`Missing slide index hook: ${oldIdx}`);
     html = html.split(oldIdx).join(newIdx);
   }
 
-  const linksSlideAnchor =
-    '`book-${e.id}`)})})]})]})}),(0,$.jsx)(`div`,{className:`steady-scroll h-full w-full shrink-0 overflow-y-auto ${aa||Ca.pickMode?rn?`pb-28`:`pb-24`:`pb-6`}`,children:Math.abs(qi-5)<=1&&';
-  const linksSlidePatch =
-    '`book-${e.id}`)})})]})]})}),(0,$.jsx)(`div`,{className:`steady-scroll h-full w-full shrink-0 overflow-y-auto ${aa||Ca.pickMode?rn?`pb-28`:`pb-24`:`pb-6`}`,children:Math.abs(qi-3)<=1&&(0,$.jsx)(`div`,{className:rn?`mx-auto max-w-6xl xl:max-w-7xl px-4`:`mx-auto max-w-3xl`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountLinksPanel&&window.__NEXUS_HUB__.mountLinksPanel(el)}})}),(0,$.jsx)(`div`,{className:`steady-scroll h-full w-full shrink-0 overflow-y-auto ${aa||Ca.pickMode?rn?`pb-28`:`pb-24`:`pb-6`}`,children:Math.abs(qi-4)<=1&&(0,$.jsx)(`div`,{className:rn?`mx-auto max-w-6xl xl:max-w-7xl px-4`:`mx-auto max-w-3xl`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountMostPlayedPanel&&window.__NEXUS_HUB__.mountMostPlayedPanel(el)}})}),(0,$.jsx)(`div`,{className:`steady-scroll h-full w-full shrink-0 overflow-y-auto ${aa||Ca.pickMode?rn?`pb-28`:`pb-24`:`pb-6`}`,children:Math.abs(qi-5)<=1&&';
-  if (!html.includes(linksSlideAnchor)) throw new Error('Missing linksSlideAnchor hook point');
-  html = html.replace(linksSlideAnchor, linksSlidePatch);
+  const mostPlayedSlideAnchor =
+    '`book-${e.id}`)})})]})]})}),(0,$.jsx)(`div`,{className:`steady-scroll h-full w-full shrink-0 overflow-y-auto ${aa||Ca.pickMode?rn?`pb-28`:`pb-24`:`pb-6`}`,children:Math.abs(qi-4)<=1&&';
+  const mostPlayedSlidePatch =
+    '`book-${e.id}`)})})]})]})}),(0,$.jsx)(`div`,{className:`steady-scroll h-full w-full shrink-0 overflow-y-auto ${aa||Ca.pickMode?rn?`pb-28`:`pb-24`:`pb-6`}`,children:Math.abs(qi-3)<=1&&(0,$.jsx)(`div`,{className:rn?`mx-auto max-w-6xl xl:max-w-7xl px-4`:`mx-auto max-w-3xl`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountMostPlayedPanel&&window.__NEXUS_HUB__.mountMostPlayedPanel(el)}})}),(0,$.jsx)(`div`,{className:`steady-scroll h-full w-full shrink-0 overflow-y-auto ${aa||Ca.pickMode?rn?`pb-28`:`pb-24`:`pb-6`}`,children:Math.abs(qi-4)<=1&&';
+  if (!html.includes(mostPlayedSlideAnchor)) throw new Error('Missing mostPlayedSlideAnchor hook point');
+  html = html.replace(mostPlayedSlideAnchor, mostPlayedSlidePatch);
 
   // 17c. Always show numeric play-count badge on EE song/audiobook rows whenever playCount > 0
   const eeRowRightOrig =
@@ -344,11 +344,11 @@ async function main() {
     html = html.replace(bOrig, bPatch);
   }
 
-  // 23. Add Download URL (HD), Video to MP3, and transparent monochrome Web & Stream buttons beside Add Video in Saved Videos header
+  // 23. Add Video to MP3 button beside Add Video in Saved Videos header (links & browser removed)
   const vidHdrActionOrig =
     '(0,$.jsxs)(`div`,{className:`flex items-center gap-2`,children:[(0,$.jsx)(`input`,{ref:oi,';
   const vidHdrActionPatch =
-    '(0,$.jsxs)(`div`,{className:`flex flex-wrap items-center gap-2`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openUrlDownloader&&window.__NEXUS_HUB__.openUrlDownloader()},className:`flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:13,height:13,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:[(0,$.jsx)(`path`,{d:`M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4`}),(0,$.jsx)(`polyline`,{points:`7 10 12 15 17 10`}),(0,$.jsx)(`line`,{x1:`12`,y1:`15`,x2:`12`,y2:`3`})]}),(0,$.jsx)(`span`,{children:`Download URL`})]}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openVideoToMp3&&window.__NEXUS_HUB__.openVideoToMp3()},className:`flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:13,height:13,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:[(0,$.jsx)(`path`,{d:`M9 18V5l12-2v13`}),(0,$.jsx)(`circle`,{cx:`6`,cy:`18`,r:`3`}),(0,$.jsx)(`circle`,{cx:`18`,cy:`16`,r:`3`})]}),(0,$.jsx)(`span`,{children:`Video to MP3`})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openSection&&window.__NEXUS_HUB__.openSection(`browser`)},className:`flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:`Web & Stream`}),(0,$.jsx)(`input`,{ref:oi,';
+    '(0,$.jsxs)(`div`,{className:`flex flex-wrap items-center gap-2`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openVideoToMp3&&window.__NEXUS_HUB__.openVideoToMp3()},className:`flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:13,height:13,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:[(0,$.jsx)(`path`,{d:`M9 18V5l12-2v13`}),(0,$.jsx)(`circle`,{cx:`6`,cy:`18`,r:`3`}),(0,$.jsx)(`circle`,{cx:`18`,cy:`16`,r:`3`})]}),(0,$.jsx)(`span`,{children:`Video to MP3`})]}),(0,$.jsx)(`input`,{ref:oi,';
   if (!html.includes(vidHdrActionOrig)) throw new Error('Missing vidHdrAction hook point');
   html = html.replace(vidHdrActionOrig, vidHdrActionPatch);
 
@@ -356,7 +356,7 @@ async function main() {
   const topHeaderBtnsOrig =
     '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
   const topHeaderBtnsPatch =
-    '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{lt&&lt()},"aria-label":`Rescan phone songs, tags, folders and names`,title:`Rescan Songs, Tags & Folders`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0 ${C||w?`animate-spin`:``}`,children:[(0,$.jsx)(`path`,{d:`M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8`}),(0,$.jsx)(`path`,{d:`M21 3v5h-5`})]}),(0,$.jsx)(`span`,{className:`hidden sm:inline`,children:C||w?`Scanning`:`Rescan`})]}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openSection&&window.__NEXUS_HUB__.openSection(`ai`)},"aria-label":`AI Player Analyst`,title:`AI Player Analyst`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsx)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:1.9,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:(0,$.jsx)(`path`,{d:`M12 3l1.9 5.2L19 10l-5.1 1.8L12 17l-1.9-5.2L5 10l5.1-1.8L12 3z`})}),(0,$.jsx)(`span`,{children:`AI`})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
+    '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{lt&&lt()},"aria-label":`Rescan phone songs, tags, folders and names`,title:`Rescan Songs, Tags & Folders`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0 ${C||w?`animate-spin`:``}`,children:[(0,$.jsx)(`path`,{d:`M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8`}),(0,$.jsx)(`path`,{d:`M21 3v5h-5`})]}),(0,$.jsx)(`span`,{className:`hidden sm:inline`,children:C||w?`Scanning`:`Rescan`})]}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openSection&&window.__NEXUS_HUB__.openSection(`ai`)},"aria-label":`AI Player Analyst`,title:`AI Player Analyst`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsx)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:1.9,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0`,children:(0,$.jsx)(`path`,{d:`M12 3l1.9 5.2L19 10l-5.1 1.8L12 17l-1.9-5.2L5 10l5.1-1.8L12 3z`})}),(0,$.jsx)(`span`,{children:`AI`})]}),(0,$.jsx)(`span`,{className:`inline-flex shrink-0`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountGridViewButton&&window.__NEXUS_HUB__.mountGridViewButton(el,`header`)}}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
   if (!html.includes(topHeaderBtnsOrig)) throw new Error('Missing topHeaderBtns hook point');
   html = html.replace(topHeaderBtnsOrig, topHeaderBtnsPatch);
 
@@ -364,8 +364,8 @@ async function main() {
   const settingsLineAnchorOrig =
     '!F&&(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{sr(!1),T(`wallpapers`)},className:`flex min-h-[46px] w-full items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsx)(tn,{className:`h-4 w-4 text-sky-400`}),(0,$.jsx)(`span`,{children:`4K / GIF Wallpapers`})]})';
   const settingsLineAnchorPatch =
-    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{sr(!1),window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openLetterColorModal&&window.__NEXUS_HUB__.openLetterColorModal()},className:`flex min-h-[46px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-3`,children:[(0,$.jsx)(`span`,{"data-nexus-letter-keep":`true`,className:`flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-bold leading-none`,style:{borderColor:`var(--nexus-text-hex, #ffffff)`,color:`var(--nexus-text-hex, #ffffff)`},children:`A`}),(0,$.jsx)(`span`,{children:`Letter Color`})]}),(0,$.jsx)(`span`,{className:`font-mono text-[11px] text-zinc-400`,children:`Custom`})]}),' +
-    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{sr(!1),window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openLineColorModal&&window.__NEXUS_HUB__.openLineColorModal()},className:`flex min-h-[46px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-3`,children:[(0,$.jsx)(`span`,{className:`h-4 w-4 rounded-full border border-white/40`,style:{backgroundColor:`var(--nexus-line-hex, #ffffff)`}}),(0,$.jsx)(`span`,{children:`Transparent Lines Color`})]}),(0,$.jsx)(`span`,{className:`font-mono text-[11px] text-zinc-400`,children:`Custom`})]}),' +
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{sr(!1),window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openLetterColorModal&&window.__NEXUS_HUB__.openLetterColorModal()},className:`flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-left text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-3`,children:[(0,$.jsx)(`span`,{"data-nexus-letter-keep":`true`,className:`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold leading-none`,style:{borderColor:`var(--nexus-text-hex, #ffffff)`,color:`var(--nexus-text-hex, #ffffff)`},children:`A`}),(0,$.jsxs)(`span`,{children:[(0,$.jsx)(`span`,{className:`block font-medium text-zinc-100`,children:`Letter Color`}),(0,$.jsx)(`span`,{className:`block text-[11px] text-zinc-400`,children:`App text & font color`})]})]}),(0,$.jsx)(`span`,{className:`font-mono text-[11px] text-zinc-400`,children:`Custom`})]}),' +
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{sr(!1),window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openLineColorModal&&window.__NEXUS_HUB__.openLineColorModal()},className:`flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-left text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-3`,children:[(0,$.jsx)(`span`,{className:`h-5 w-5 shrink-0 rounded-full border border-white/40`,style:{backgroundColor:`var(--nexus-line-hex, #ffffff)`}}),(0,$.jsxs)(`span`,{children:[(0,$.jsx)(`span`,{className:`block font-medium text-zinc-100`,children:`Line Color`}),(0,$.jsx)(`span`,{className:`block text-[11px] text-zinc-400`,children:`Transparent borders & dividers`})]})]}),(0,$.jsx)(`span`,{className:`font-mono text-[11px] text-zinc-400`,children:`Custom`})]}),' +
     '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{sr(!1),window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openDataSaverModal&&window.__NEXUS_HUB__.openDataSaverModal()},className:`flex min-h-[46px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-3`,children:[(0,$.jsx)(`span`,{className:`font-mono text-[10px] font-bold text-emerald-300`,children:`KB`}),(0,$.jsx)(`span`,{children:`Flexible Data Saver`})]}),(0,$.jsx)(`span`,{className:`font-mono text-[11px] text-zinc-400`,children:`Flexible`})]}),' +
     '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{sr(!1),window.__NEXUS_HUB__&&window.__NEXUS_HUB__.requestSetAsMainOpener&&window.__NEXUS_HUB__.requestSetAsMainOpener(Nt)},className:`flex min-h-[46px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-3`,children:[(0,$.jsx)(`span`,{className:`font-mono text-[10px] font-bold text-zinc-300`,children:`DEF`}),(0,$.jsx)(`span`,{children:`Main File Opener (PDF · Songs · Video)`})]}),(0,$.jsx)(`span`,{className:`font-mono text-[11px] text-zinc-400`,children:`Default`})]}),' +
     '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{Ct&&Ct(bt===`auto`?`pc`:bt===`pc`?`android`:`auto`)},className:`flex min-h-[46px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-3`,children:[(0,$.jsx)(`span`,{className:`font-mono text-[10px] font-bold text-zinc-300`,children:`UI`}),(0,$.jsx)(`span`,{children:`Screen Layout Mode`})]}),(0,$.jsx)(`span`,{className:`font-mono text-[11px] text-zinc-400`,children:bt===`pc`?`PC`:bt===`android`?`Android`:`Auto`})]}),' +
@@ -609,6 +609,174 @@ async function main() {
   ]) {
     if (!html.includes(bOrig)) throw new Error(`Missing mobile bottom bar hook: ${bOrig}`);
     html = html.replace(bOrig, bPatch);
+  }
+
+  // 39. Remove Saved Links button from Settings and Links tab / card from PDF Reader
+  const settingsSavedLinksOrig =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{sr(!1),pr(!0)},className:`flex min-h-[46px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 text-sm text-zinc-100 hover:bg-zinc-900`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-3`,children:[(0,$.jsx)(at,{className:`h-4 w-4 text-sky-400`}),(0,$.jsx)(`span`,{children:`Saved Links`})]}),a.length>0&&(0,$.jsx)(`span`,{className:`font-mono text-xs text-zinc-400`,children:a.length})]}),';
+  if (!html.includes(settingsSavedLinksOrig)) throw new Error('Missing Settings Saved Links hook');
+  html = html.replace(settingsSavedLinksOrig, '');
+
+  const pdfLinksTabOrig =
+    ',{id:`links`,label:`Links${s.length>0?` (${s.length})`:``}`,icon:(0,$.jsx)(at,{className:`h-3.5 w-3.5`})}';
+  if (!html.includes(pdfLinksTabOrig)) throw new Error('Missing PDF Links tab hook');
+  html = html.replace(pdfLinksTabOrig, '');
+
+  const pdfSavedLinksCardOrig =
+    ',(0,$.jsxs)(`div`,{className:`rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3`,children:[(0,$.jsxs)(`div`,{className:`flex items-center justify-between gap-2`,children:[(0,$.jsxs)(`span`,{className:`flex items-center gap-1.5 text-xs font-medium text-zinc-300`,children:[(0,$.jsx)(at,{className:`h-3.5 w-3.5 text-[#5ea3ff]`}),(0,$.jsxs)(`span`,{children:[`Saved Links for this PDF (`,i.length,`)`]})]}),s&&(0,$.jsx)(`button`,{type:`button`,onClick:()=>{a(),s()},className:`text-xs font-medium text-[#5ea3ff] hover:underline`,children:`Manage Links`})]}),i.length>0&&(0,$.jsx)(`div`,{className:`mt-2 space-y-1`,children:i.slice(0,3).map(e=>(0,$.jsxs)(`a`,{href:e.url,target:`_blank`,rel:`noopener noreferrer`,className:`block truncate font-mono text-[11px] text-cyan-300 hover:underline`,children:[e.title,` → `,e.url]},e.id))})]})';
+  if (!html.includes(pdfSavedLinksCardOrig)) throw new Error('Missing PDF metadata Saved Links card hook');
+  html = html.replace(pdfSavedLinksCardOrig, '');
+
+  // 40. Remove all Queue UI (top tab, carousel slide, pick-mode action, mini-player button, NowPlaying tabs/buttons/modal, and song context menu actions)
+  const topQueueTabOrig = ',{id:`queue`,label:`Queue`}';
+  if (!html.includes(topQueueTabOrig)) throw new Error('Missing top Queue tab hook');
+  html = html.replace(topQueueTabOrig, '');
+
+  const queueSlideStart =
+    ',(0,$.jsx)(`div`,{className:`steady-scroll h-full w-full shrink-0 overflow-y-auto ${aa?rn?`pb-28`:`pb-24`:`pb-6`}`,children:Math.abs(qi-9)<=1&&';
+  const qsIdx = html.indexOf(queueSlideStart);
+  if (qsIdx === -1) throw new Error('Missing DE Queue slide start hook');
+  const queueSlideEndMarker = '`${e}-${t}`)})})]})})';
+  const qsEndIdx = html.indexOf(queueSlideEndMarker, qsIdx);
+  if (qsEndIdx === -1) throw new Error('Missing DE Queue slide end hook');
+  html = html.slice(0, qsIdx) + html.slice(qsEndIdx + queueSlideEndMarker.length);
+
+  const pickQueueBtnOrig =
+    '(0,$.jsxs)(`button`,{type:`button`,disabled:Ea.length===0,onClick:()=>{let e=Ea.map(e=>e.id);if(e.length!==0){if(xe)xe(e);else for(let t of e)be(t,!1);Ca.exitPickMode()}},className:`flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-zinc-100 hover:bg-white/10 disabled:opacity-35 whitespace-nowrap`,children:[(0,$.jsx)(st,{className:`h-3.5 w-3.5`}),(0,$.jsx)(`span`,{children:`Queue`})]}),';
+  if (!html.includes(pickQueueBtnOrig)) throw new Error('Missing pick-mode Queue button hook');
+  html = html.replace(pickQueueBtnOrig, '');
+
+  const miniQueueBtnOrig =
+    ',(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Gr(`queue`),qn(!0)},"aria-label":`Open playing queue`,title:`Playing Queue`,className:`flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:Z.mutedText},children:(0,$.jsx)(st,{className:`h-4 w-4`})})';
+  if (!html.includes(miniQueueBtnOrig)) throw new Error('Missing mini-player Queue button hook');
+  html = html.replace(miniQueueBtnOrig, '');
+
+  const npDesktopQueueTabOrig =
+    ',(0,$.jsxs)(`button`,{type:`button`,onClick:()=>Gr(`queue`),className:`border-b-2 py-3.5 text-sm font-semibold tabular-nums transition-colors ${Wr===`queue`?``:`border-transparent opacity-65 hover:opacity-100`}`,style:Wr===`queue`?{borderColor:X.accentLight,color:Z.text}:{color:Z.mutedText},children:[`Queue (`,l.length,`)`]})';
+  if (!html.includes(npDesktopQueueTabOrig)) throw new Error('Missing NowPlaying desktop Queue tab hook');
+  html = html.replace(npDesktopQueueTabOrig, '');
+
+  const npQueueClearOrig =
+    ':l.length>0?(0,$.jsx)(`button`,{type:`button`,onClick:we,className:`rounded-lg px-2.5 py-1 text-xs font-medium opacity-75 hover:bg-black/15 hover:text-red-400 hover:opacity-100`,children:`Clear`}):null';
+  if (!html.includes(npQueueClearOrig)) throw new Error('Missing NowPlaying Queue Clear button hook');
+  html = html.replace(npQueueClearOrig, ':null');
+
+  const npQueueBodyStart =
+    ':l.length===0?(0,$.jsxs)(`div`,{className:`flex h-full flex-col items-center justify-center py-10 text-center`,children:[(0,$.jsx)(st,{className:`mb-3 h-10 w-10 opacity-40`}),(0,$.jsx)(`p`,{className:`text-sm font-medium opacity-75`,children:`Queue is empty`})]}):';
+  const nqbIdx = html.indexOf(npQueueBodyStart);
+  if (nqbIdx === -1) throw new Error('Missing NowPlaying Queue body start hook');
+  const npQueueBodyEndMarker = '`pc-q-${e}-${t}`)})})';
+  const nqbEndIdx = html.indexOf(npQueueBodyEndMarker, nqbIdx);
+  if (nqbEndIdx === -1) throw new Error('Missing NowPlaying Queue body end hook');
+  html = html.slice(0, nqbIdx) + ':null' + html.slice(nqbEndIdx + npQueueBodyEndMarker.length);
+
+  const coverQueueBtnOrig =
+    '(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||hr(!0)},"aria-label":`Playing queue`,title:`Queue`,className:`flex h-11 w-11 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 ${Qn?`opacity-40`:``}`,children:(0,$.jsx)(st,{className:`h-6 w-6 drop-shadow`})})';
+  if (!html.includes(coverQueueBtnOrig)) throw new Error('Missing Cover Player Queue button hook');
+  html = html.replace(coverQueueBtnOrig, '(0,$.jsx)(`span`,{})');
+
+  const cardQueueTextOrig =
+    ':(0,$.jsxs)(`span`,{className:`font-mono text-[11px]`,style:{color:Z.mutedText},children:[`Queue · `,l.length,` tracks`]})';
+  if (!html.includes(cardQueueTextOrig)) throw new Error('Missing Card Player Queue count hook');
+  html = html.replace(cardQueueTextOrig, ':null');
+
+  const cardQueueBtnOrig =
+    ',(0,$.jsx)(`button`,{type:`button`,onClick:()=>hr(!0),"aria-label":`Playing queue`,className:`flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-black/10`,style:{color:Z.mutedText},children:(0,$.jsx)(st,{className:`h-4.5 w-4.5`})})';
+  if (!html.includes(cardQueueBtnOrig)) throw new Error('Missing Card Player Queue button hook');
+  html = html.replace(cardQueueBtnOrig, '');
+
+  const menuPlayNextOrig =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{be(Ln.id,!0),Rn(null)},className:`flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-sm text-zinc-100 hover:bg-zinc-800`,children:[(0,$.jsx)(Tt,{className:`h-4 w-4 text-violet-400`}),(0,$.jsx)(`span`,{children:`Play next`})]}),';
+  if (!html.includes(menuPlayNextOrig)) throw new Error('Missing context menu Play next hook');
+  html = html.replace(menuPlayNextOrig, '');
+
+  const menuAddQueueOrig =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{be(Ln.id,!1),Rn(null)},className:`flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-sm text-zinc-100 hover:bg-zinc-800`,children:[(0,$.jsx)(st,{className:`h-4 w-4 text-zinc-400`}),(0,$.jsx)(`span`,{children:`Add to queue`})]}),';
+  if (!html.includes(menuAddQueueOrig)) throw new Error('Missing context menu Add to queue hook');
+  html = html.replace(menuAddQueueOrig, '');
+
+  const mrQueueModalStart =
+    ',mr&&(0,$.jsx)(`div`,{className:`fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center sm:p-4`,onClick:()=>hr(!1)';
+  const mrIdx = html.indexOf(mrQueueModalStart);
+  if (mrIdx === -1) throw new Error('Missing Playing Queue modal start hook');
+  const mrQueueModalEndMarker = '`npq-${e}-${t}`)})})]})})';
+  const mrEndIdx = html.indexOf(mrQueueModalEndMarker, mrIdx);
+  if (mrEndIdx === -1) throw new Error('Missing Playing Queue modal end hook');
+  html = html.slice(0, mrIdx) + html.slice(mrEndIdx + mrQueueModalEndMarker.length);
+
+  // 41. Add emerald 2x2 Grid View toggle to PDFs & Files headers + attach semantic grid container classes
+  const feHeaderGridOrig =
+    '(0,$.jsx)(`button`,{type:`button`,onClick:w,"aria-label":`Internal storage access`';
+  const feHeaderGridPatch =
+    '(0,$.jsx)(`span`,{className:`inline-flex shrink-0`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountGridViewButton&&window.__NEXUS_HUB__.mountGridViewButton(el,`box`)}}),' +
+    feHeaderGridOrig;
+  if (!html.includes(feHeaderGridOrig)) throw new Error('Missing FE header Grid View hook');
+  html = html.replace(feHeaderGridOrig, feHeaderGridPatch);
+
+  const edHeaderGridOrig =
+    '(0,$.jsx)(`button`,{type:`button`,onClick:()=>ye(!0),"aria-label":`New folder`';
+  const edHeaderGridPatch =
+    '(0,$.jsx)(`span`,{className:`inline-flex shrink-0`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountGridViewButton&&window.__NEXUS_HUB__.mountGridViewButton(el,`box`)}}),' +
+    edHeaderGridOrig;
+  if (!html.includes(edHeaderGridOrig)) throw new Error('Missing eD header Grid View hook');
+  html = html.replace(edHeaderGridOrig, edHeaderGridPatch);
+
+  for (const [orig, patched] of [
+    [
+      'className:rn?`grid grid-cols-1 gap-3 p-4 xl:grid-cols-2`:`space-y-0.5 px-1 py-1.5`,children:na.map(',
+      'className:rn?`nexus-grid-videos grid grid-cols-1 gap-3 p-4 xl:grid-cols-2`:`nexus-grid-videos space-y-0.5 px-1 py-1.5`,children:na.map(',
+    ],
+    [
+      'className:`divide-y divide-zinc-900`,children:ra.map(e=>mo(e,ia))',
+      'className:`nexus-grid-tracks divide-y divide-zinc-900`,children:ra.map(e=>mo(e,ia))',
+    ],
+    [
+      'className:`divide-y divide-zinc-900/90`,children:ra.length===0?',
+      'className:`nexus-grid-tracks divide-y divide-zinc-900/90`,children:ra.length===0?',
+    ],
+    [
+      'className:`divide-y divide-white/[0.06]`,children:ra.map(e=>mo(e,ia))',
+      'className:`nexus-grid-tracks divide-y divide-white/[0.06]`,children:ra.map(e=>mo(e,ia))',
+    ],
+    [
+      'className:`divide-y divide-white/5 overflow-hidden rounded-2xl border border-white/10 bg-black/25`,children:Vi.map(',
+      'className:`nexus-grid-tracks divide-y divide-white/5 overflow-hidden rounded-2xl border border-white/10 bg-black/25`,children:Vi.map(',
+    ],
+    [
+      'className:`divide-y divide-white/5`,children:Bi.map(({entry:e})=>mo(e,Wi,!0))',
+      'className:`nexus-grid-tracks divide-y divide-white/5`,children:Bi.map(({entry:e})=>mo(e,Wi,!0))',
+    ],
+    [
+      'className:rn?`grid grid-cols-2 gap-2.5 px-2 py-3 xl:grid-cols-3`:`py-1`,children:$i.subfolders.map(',
+      'className:rn?`nexus-grid-folders grid grid-cols-2 gap-2.5 px-2 py-3 xl:grid-cols-3`:`nexus-grid-folders py-1`,children:$i.subfolders.map(',
+    ],
+    [
+      'className:`divide-y divide-zinc-900/80 border-t border-zinc-900/70`,children:$i.directSongs.map(',
+      'className:`nexus-grid-tracks divide-y divide-zinc-900/80 border-t border-zinc-900/70`,children:$i.directSongs.map(',
+    ],
+    [
+      'className:rn?`mx-auto grid max-w-6xl xl:max-w-7xl grid-cols-2 gap-3 p-6 xl:grid-cols-3`:`mx-auto max-w-3xl divide-y divide-zinc-900/80`,children:ea.map(',
+      'className:rn?`nexus-grid-cards mx-auto grid max-w-6xl xl:max-w-7xl grid-cols-2 gap-3 p-6 xl:grid-cols-3`:`nexus-grid-cards mx-auto max-w-3xl divide-y divide-zinc-900/80`,children:ea.map(',
+    ],
+    [
+      'className:rn?`mx-auto grid max-w-6xl xl:max-w-7xl grid-cols-2 gap-3 p-6 xl:grid-cols-3`:`mx-auto max-w-3xl divide-y divide-zinc-900/80`,children:ta.map(',
+      'className:rn?`nexus-grid-cards mx-auto grid max-w-6xl xl:max-w-7xl grid-cols-2 gap-3 p-6 xl:grid-cols-3`:`nexus-grid-cards mx-auto max-w-3xl divide-y divide-zinc-900/80`,children:ta.map(',
+    ],
+    [
+      'className:`divide-y divide-zinc-900 ${ee?`mx-auto max-w-6xl xl:max-w-7xl`:`mx-auto max-w-4xl`}`,children:de.map(',
+      'className:`nexus-grid-pdfs divide-y divide-zinc-900 ${ee?`mx-auto max-w-6xl xl:max-w-7xl`:`mx-auto max-w-4xl`}`,children:de.map(',
+    ],
+    [
+      '(0,$.jsxs)(`div`,{className:`divide-y divide-zinc-900`,children:[$e.map(',
+      '(0,$.jsxs)(`div`,{className:`nexus-grid-files divide-y divide-zinc-900`,children:[$e.map(',
+    ],
+    [
+      'at?at.map(e=>{let t=!!B[`${z}:${e.key}`];return(0,$.jsxs)(`div`,{className:`divide-y divide-zinc-900`,',
+      'at?at.map(e=>{let t=!!B[`${z}:${e.key}`];return(0,$.jsxs)(`div`,{className:`nexus-grid-files-group divide-y divide-zinc-900`,',
+    ],
+  ]) {
+    if (!html.includes(orig)) throw new Error(`Missing grid container hook: ${orig.slice(0, 72)}`);
+    html = html.replace(orig, patched);
   }
 
   fs.writeFileSync(outputHtmlPath, html, 'utf8');

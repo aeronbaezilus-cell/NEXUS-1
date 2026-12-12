@@ -5,13 +5,6 @@
  */
 
 import {
-  prepareBrowserWindow,
-  recordExternalDownload,
-  renderBrowserWindowPage,
-  renderLinksInlinePanel,
-  stopBrowserWindowPolling,
-} from './nexusBrowserWindow';
-import {
   installNexusDiagnosticsCapture,
   recordPlayerDiagnostic,
   renderAiAnalystPage,
@@ -25,11 +18,10 @@ import {
 import { initLineTheme, openLineColorModal } from './nexusLineTheme';
 import { initLetterTheme, openLetterColorModal } from './nexusTextTheme';
 import { openVideoToMp3Modal } from './nexusVideoToMp3';
-import { openUrlDownloaderModal } from './nexusUrlDownloader';
 import { openDataSaverModal } from './nexusDataSaver';
 import { initNexusFileOpener, requestSetAsMainOpener } from './nexusFileOpener';
 import { initPcWorkflow, openPcWorkflowModal } from './nexusPcWorkflow';
-import { resolveApiUrl } from './apkBridge';
+import { initGridView, mountGridViewButton } from './nexusGridView';
 
 export type HubSectionId =
   | 'video'
@@ -38,8 +30,7 @@ export type HubSectionId =
   | 'downloads'
   | 'history'
   | 'playlist'
-  | 'private'
-  | 'browser';
+  | 'private';
 
 export interface HubFileEntry {
   id: string;
@@ -174,7 +165,6 @@ const SECTIONS: Array<{ id: HubSectionId; label: string }> = [
   { id: 'history', label: 'History' },
   { id: 'playlist', label: 'Playlist' },
   { id: 'private', label: 'Private' },
-  { id: 'browser', label: 'Browser' },
 ];
 
 let appState: HubAppSnapshot | null = null;
@@ -568,16 +558,6 @@ function computeCounts(): Record<HubSectionId, number> {
   const playlists = appState?.playlists || [];
   const privFiles = getPrivateFiles();
   const privCount = privFiles.length > 0 ? privFiles.length : (appState?.lockedFolderPaths?.length || 0);
-  let browserCount = 2;
-  try {
-    const rawUrls = localStorage.getItem('nexus_recent_urls_v1');
-    if (rawUrls) {
-      const parsed = JSON.parse(rawUrls);
-      if (Array.isArray(parsed) && parsed.length > 0) browserCount = parsed.length;
-    }
-  } catch {
-    // ignore
-  }
 
   return {
     video: videos.length,
@@ -587,7 +567,6 @@ function computeCounts(): Record<HubSectionId, number> {
     history: history.length,
     playlist: playlists.length,
     private: privCount,
-    browser: browserCount,
   };
 }
 
@@ -681,13 +660,6 @@ function svgIcon(id: HubSectionId | 'heart' | 'heart-filled' | 'close' | 'back' 
       add('path', { d: 'M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19' });
       add('path', { d: 'M14.12 14.12a3 3 0 1 1-4.24-4.24' });
       add('line', { x1: '2', y1: '2', x2: '22', y2: '22' });
-      break;
-    case 'browser':
-      add('circle', { cx: '12', cy: '12', r: '9' });
-      add('path', { d: 'M3.6 9h16.8' });
-      add('path', { d: 'M3.6 15h16.8' });
-      add('path', { d: 'M12 3a15 15 0 0 1 0 18' });
-      add('path', { d: 'M12 3a15 15 0 0 0 0 18' });
       break;
     case 'close':
       add('line', { x1: '18', y1: '6', x2: '6', y2: '18' });
@@ -792,7 +764,7 @@ function ensureStyles(): void {
     }
     @media (min-width: 640px) {
       .nh-grid {
-        grid-template-columns: repeat(8, minmax(0, 1fr));
+        grid-template-columns: repeat(7, minmax(0, 1fr));
         gap: 10px;
       }
     }
@@ -1361,14 +1333,12 @@ function openSection(section: HubSectionId | 'ai'): void {
 }
 
 function closeModal(): void {
-  stopBrowserWindowPolling();
   activeModalSection = null;
   showPageSearch = false;
   if (modalRootEl) {
     modalRootEl.remove();
     modalRootEl = null;
   }
-  refreshLinksPanels();
 }
 
 function triggerHiddenUpload(folderPath: string, accept: string, allowVideos: boolean): void {
@@ -1435,34 +1405,6 @@ function renderTileGridInto(host: HTMLElement): void {
   rightGroup.style.flexWrap = 'wrap';
   rightGroup.style.justifyContent = 'flex-end';
   rightGroup.style.gap = '6px';
-
-  const letterBtn = document.createElement('button');
-  letterBtn.type = 'button';
-  letterBtn.className = 'nh-collapse-btn';
-  const letterDot = document.createElement('span');
-  letterDot.style.cssText =
-    'width:13px;height:13px;border-radius:9999px;background:rgba(255,255,255,0.08);border:1px solid var(--nexus-text-hex,#ffffff);color:var(--nexus-text-hex,#ffffff);display:inline-flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;line-height:1;';
-  letterDot.setAttribute('data-nexus-letter-keep', 'true');
-  letterDot.textContent = 'A';
-  const letterTxt = document.createElement('span');
-  letterTxt.textContent = 'Letter Color';
-  letterBtn.appendChild(letterDot);
-  letterBtn.appendChild(letterTxt);
-  letterBtn.addEventListener('click', () => openLetterColorModal());
-  rightGroup.appendChild(letterBtn);
-
-  const lineBtn = document.createElement('button');
-  lineBtn.type = 'button';
-  lineBtn.className = 'nh-collapse-btn';
-  const swatch = document.createElement('span');
-  swatch.style.cssText =
-    'width:9px;height:9px;border-radius:9999px;background:var(--nexus-line-hex,#ffffff);border:1px solid rgba(255,255,255,0.45);';
-  const lineTxt = document.createElement('span');
-  lineTxt.textContent = 'Line Color';
-  lineBtn.appendChild(swatch);
-  lineBtn.appendChild(lineTxt);
-  lineBtn.addEventListener('click', () => openLineColorModal());
-  rightGroup.appendChild(lineBtn);
 
   const toggleBtn = document.createElement('button');
   toggleBtn.type = 'button';
@@ -1532,14 +1474,11 @@ function getSectionSubheader(section: HubSectionId, count: number): string {
       return count > 0 ? `Created Playlists · ${count}` : 'Created Playlists';
     case 'private':
       return count > 0 ? `Private Vault · ${count}` : 'Private Vault';
-    case 'browser':
-      return 'Brave · Google';
   }
 }
 
 function renderModal(): void {
   if (!activeModalSection) {
-    stopBrowserWindowPolling();
     if (modalRootEl) {
       modalRootEl.remove();
       modalRootEl = null;
@@ -1554,39 +1493,6 @@ function renderModal(): void {
     modalRootEl.setAttribute('role', 'region');
     document.body.appendChild(modalRootEl);
   }
-
-  if (activeModalSection === 'browser') {
-    if (modalRootEl.getAttribute('data-nh-browser-mounted') === '1') {
-      return;
-    }
-    renderBrowserWindowPage(modalRootEl, {
-      onClose: closeModal,
-      onAddFile: () =>
-        triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true),
-      onOpenUrlDownloader: ({ url, profile, autoInspect }) => openUrlDownloader(url, profile, autoInspect),
-      onToast: (msg) => appState?.showToast(msg),
-      onPlayStream: ({ url, title, profile }) => {
-        const cleanTitle = (title || 'Series Stream').replace(/\.mp4$/i, '');
-        const entry: HubFileEntry = {
-          id: `stream:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
-          name: `${cleanTitle}.mp4`,
-          size: 0,
-          lastModified: Date.now(),
-          mimeType: 'video/mp4',
-          category: 'video',
-          extension: 'mp4',
-          nativeUrl: resolveApiUrl(
-            `/api/browser/proxy-stream?url=${encodeURIComponent(url)}&profile=${encodeURIComponent(profile)}`
-          ),
-        };
-        playOrOpenEntry(entry);
-      },
-    });
-    return;
-  }
-
-  stopBrowserWindowPolling();
-  modalRootEl.removeAttribute('data-nh-browser-mounted');
 
   if (activeModalSection === 'ai') {
     if (modalRootEl.getAttribute('data-nh-ai-mounted') === '1') {
@@ -1673,17 +1579,6 @@ function renderModal(): void {
   }
 
   if (activeModalSection === 'video') {
-    const dlHdrBtn = document.createElement('button');
-    dlHdrBtn.type = 'button';
-    dlHdrBtn.className = 'nh-collapse-btn';
-    dlHdrBtn.setAttribute('aria-label', 'Download HD Video via URL');
-    dlHdrBtn.title = 'Download HD Video via URL';
-    dlHdrBtn.style.minHeight = '36px';
-    dlHdrBtn.style.padding = '0 10px';
-    dlHdrBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download URL</span>`;
-    dlHdrBtn.addEventListener('click', () => openUrlDownloader());
-    headActions.appendChild(dlHdrBtn);
-
     const mp3HdrBtn = document.createElement('button');
     mp3HdrBtn.type = 'button';
     mp3HdrBtn.className = 'nh-collapse-btn';
@@ -1718,17 +1613,6 @@ function renderModal(): void {
     });
     headActions.appendChild(newBtn);
   } else if (activeModalSection === 'downloads') {
-    const dlHdrBtn = document.createElement('button');
-    dlHdrBtn.type = 'button';
-    dlHdrBtn.className = 'nh-collapse-btn';
-    dlHdrBtn.setAttribute('aria-label', 'Download HD Video via URL');
-    dlHdrBtn.title = 'Download HD Video via URL';
-    dlHdrBtn.style.minHeight = '36px';
-    dlHdrBtn.style.padding = '0 10px';
-    dlHdrBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download URL</span>`;
-    dlHdrBtn.addEventListener('click', () => openUrlDownloader());
-    headActions.appendChild(dlHdrBtn);
-
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'nh-icon-btn';
@@ -2834,51 +2718,6 @@ const origFavListener = () => {
 };
 favChangeListeners.add(origFavListener);
 
-const mountedLinksHosts = new Set<HTMLElement>();
-
-function getBrowserDeps(forInline: boolean) {
-  return {
-    onClose: closeModal,
-    onAddFile: () =>
-      triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true),
-    onOpenUrlDownloader: ({ url, profile, autoInspect }: { url?: string; profile: 'brave' | 'google'; autoInspect?: boolean }) =>
-      openUrlDownloader(url, profile, autoInspect),
-    onToast: (msg: string) => appState?.showToast(msg),
-    onOpenWindow: forInline
-      ? () => {
-          prepareBrowserWindow({ mode: 'browser' });
-          openSection('browser');
-        }
-      : undefined,
-    onPlayStream: ({ url, title, profile }: { url: string; title: string; profile: 'brave' | 'google' }) => {
-      const cleanTitle = (title || 'Series Stream').replace(/\.mp4$/i, '');
-      const entry: HubFileEntry = {
-        id: `stream:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
-        name: `${cleanTitle}.mp4`,
-        size: 0,
-        lastModified: Date.now(),
-        mimeType: 'video/mp4',
-        category: 'video',
-        extension: 'mp4',
-        nativeUrl: resolveApiUrl(
-          `/api/browser/proxy-stream?url=${encodeURIComponent(url)}&profile=${encodeURIComponent(profile)}`
-        ),
-      };
-      playOrOpenEntry(entry);
-    },
-  };
-}
-
-function refreshLinksPanels(): void {
-  for (const el of Array.from(mountedLinksHosts)) {
-    if (!el.isConnected) {
-      mountedLinksHosts.delete(el);
-      continue;
-    }
-    renderLinksInlinePanel(el, getBrowserDeps(true));
-  }
-}
-
 const mountedMostPlayedHosts = new Set<HTMLElement>();
 
 function getMostPlayedDeps() {
@@ -2918,14 +2757,6 @@ function mountMostPlayedPanel(el: HTMLElement | null): void {
   renderMostPlayedView(el, getMostPlayedDeps());
 }
 
-function mountLinksPanel(el: HTMLElement | null): void {
-  if (!el) return;
-  mountedLinksHosts.add(el);
-  if (el.dataset.nhLinksMounted === '1') return;
-  el.dataset.nhLinksMounted = '1';
-  renderLinksInlinePanel(el, getBrowserDeps(true));
-}
-
 function openVideoToMp3(initialEntry?: HubFileEntry | null): void {
   openVideoToMp3Modal(
     {
@@ -2959,44 +2790,11 @@ function mountVideoMp3Button(el: HTMLElement | null, entry: HubFileEntry | null 
   };
 }
 
-function openUrlDownloader(
-  initialUrl?: string,
-  profile: 'brave' | 'google' = 'brave',
-  autoInspect = false,
-): void {
-  openUrlDownloaderModal(
-    {
-      saveToVideosFolder: appState
-        ? (files) => {
-            appState?.uploadToFolder('', files, { allowVideos: true });
-          }
-        : undefined,
-      onPlayDownloadedFile: (file) => {
-        const entry = {
-          id: `local:${file.name}:${file.size}`,
-          name: file.name,
-          relativePath: file.name,
-          folderPath: '',
-          size: file.size,
-          lastModified: file.lastModified,
-          mimeType: file.type || 'video/mp4',
-          category: 'video',
-          extension: 'mp4',
-          file,
-        } as HubFileEntry & { file: File };
-        playOrOpenEntry(entry);
-      },
-      onRecordDownload: (rec) => recordExternalDownload(rec),
-      onToast: (msg) => appState?.showToast(msg),
-    },
-    { initialUrl, profile, autoInspect },
-  );
-}
-
 export function initNexusQuickHub(): void {
   if (typeof window === 'undefined') return;
   initLineTheme();
   initLetterTheme();
+  initGridView();
   installNexusDiagnosticsCapture();
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && activeModalSection) {
@@ -3007,7 +2805,7 @@ export function initNexusQuickHub(): void {
   function hasOpenModal(): boolean {
     if (activeModalSection) return true;
     if (typeof document !== 'undefined') {
-      return !!document.querySelector('.nh-overlay, .nbw-overlay, [data-nexus-modal="true"]');
+      return !!document.querySelector('.nh-overlay, [data-nexus-modal="true"]');
     }
     return false;
   }
@@ -3062,7 +2860,6 @@ export function initNexusQuickHub(): void {
       if (ac?.openSearch) ac.openSearch();
       else openSection('history');
     },
-    openBrowser: () => openSection('browser'),
     openSettings: () => appState?.openPermissions?.(),
     onImportFiles: (files: FileList | File[]) => {
       const list = Array.from(files || []);
@@ -3120,7 +2917,6 @@ export function initNexusQuickHub(): void {
     syncDeControls,
     syncEdControls,
     mountTileGrid,
-    mountLinksPanel,
     mountMostPlayedPanel,
     openLineColorModal,
     openLetterColorModal,
@@ -3139,7 +2935,6 @@ export function initNexusQuickHub(): void {
     initNexusFileOpener,
     initPcWorkflow,
     openVideoToMp3,
-    openUrlDownloader,
     openSection,
     closeModal,
     hasOpenModal,
@@ -3149,5 +2944,7 @@ export function initNexusQuickHub(): void {
     isVideoFavorite,
     mountVideoFavButton,
     mountVideoMp3Button,
+    mountGridViewButton: (el: HTMLElement | null, variant?: 'header' | 'box') =>
+      mountGridViewButton(el, variant || 'header', (m: string) => appState?.showToast(m)),
   };
 }

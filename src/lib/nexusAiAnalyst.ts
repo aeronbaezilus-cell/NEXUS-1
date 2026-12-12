@@ -1,6 +1,6 @@
 /**
  * Transparent Monochrome AI Player Analyst Window for NEXUS #1
- * Collects live audio, video/MKV/HEVC/EAC3, library, storage, and browser diagnostics
+ * Collects live audio, video/MKV/HEVC/EAC3, library, and storage diagnostics
  * and streams analysis from the server-side Gemini endpoint (/api/ai/analyze).
  */
 
@@ -54,7 +54,6 @@ let lastServerInfo: {
     memoryMb?: { rss?: number; heapUsed?: number };
     ffmpegBinaryReady?: boolean;
     ffprobeBinaryReady?: boolean;
-    browserEngine?: { chromiumAvailable?: boolean; activeSessions?: Array<Record<string, unknown>> };
   };
 } | null = null;
 
@@ -109,19 +108,6 @@ async function collectFullPlayerSnapshot(base: AiSnapshotInput) {
     // ignore
   }
 
-  let recentUrlsCount = 0;
-  let downloadsCount = 0;
-  let browserProfile = 'brave';
-  try {
-    const ru = JSON.parse(localStorage.getItem('nexus_recent_urls_v1') || '[]');
-    if (Array.isArray(ru)) recentUrlsCount = ru.length;
-    const dl = JSON.parse(localStorage.getItem('nexus_stream_downloads_v1') || '[]');
-    if (Array.isArray(dl)) downloadsCount = dl.length;
-    browserProfile = localStorage.getItem('nexus_browser_profile_v1') === 'google' ? 'google' : 'brave';
-  } catch {
-    // ignore
-  }
-
   let storageUsageMb: number | null = null;
   let storageQuotaMb: number | null = null;
   try {
@@ -142,8 +128,6 @@ async function collectFullPlayerSnapshot(base: AiSnapshotInput) {
         srcType: vid.currentSrc
           ? vid.currentSrc.startsWith('blob:')
             ? 'blob'
-            : vid.currentSrc.includes('/api/browser/')
-            ? 'browser-proxy-stream'
             : vid.currentSrc.includes('/api/video/')
             ? 'server-remux-stream'
             : 'direct-url'
@@ -191,11 +175,6 @@ async function collectFullPlayerSnapshot(base: AiSnapshotInput) {
         : false,
       h264Mp4Supported: testCodecSupport('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
       activeVideoElement: videoElStatus,
-    },
-    linksAndBrowsers: {
-      selectedProfile: browserProfile,
-      recentUrlsCount,
-      downloadsCount,
     },
     deviceAndStorage: {
       online: navigator.onLine,
@@ -465,8 +444,8 @@ export function renderAiAnalystPage(
     const srvLabel = document.createElement('div');
     srvLabel.className = 'na-stat-k';
     srvLabel.textContent = isNativeApk()
-      ? 'APK Backend Connection (For AI & Cloud Browser)'
-      : 'Downloaded App Backend Connection (For AI & Cloud Browser)';
+      ? 'APK Backend Connection (For AI & Video Remux)'
+      : 'Downloaded App Backend Connection (For AI & Video Remux)';
     const srvRow = document.createElement('form');
     srvRow.style.display = 'flex';
     srvRow.style.gap = '8px';
@@ -552,7 +531,7 @@ export function renderAiAnalystPage(
   chipsRow.className = 'na-prompts';
   for (const q of [
     'Check audio & MKV / EAC3 status',
-    'Inspect Brave & Google Browser',
+    'Inspect PDF & file library',
     'Any errors, warnings, or lag?',
     'Summarize storage & library',
   ]) {
@@ -579,7 +558,7 @@ export function renderAiAnalystPage(
   input.type = 'text';
   input.className = 'nh-input';
   input.style.flex = '1';
-  input.placeholder = 'Ask NEXUS AI about audio, MKV video, browser, or library...';
+  input.placeholder = 'Ask NEXUS AI about audio, MKV video, PDFs, or library...';
   const sendBtn = document.createElement('button');
   sendBtn.type = 'submit';
   sendBtn.className = 'nh-btn nh-btn-primary';
@@ -617,9 +596,9 @@ export function renderAiAnalystPage(
         s: `${snap.library.folders} folders · ${snap.privacyVault.gestureLockEnabled ? 'Lock On' : 'Unlocked'}`,
       },
       {
-        k: 'Links & Browsers',
-        v: `${snap.linksAndBrowsers.recentUrlsCount} Links`,
-        s: `${snap.linksAndBrowsers.selectedProfile === 'brave' ? 'Brave' : 'Google'} · ${snap.recentCapturedEvents.length} alerts`,
+        k: 'System & Alerts',
+        v: snap.deviceAndStorage.storageUsageMb !== null ? `${snap.deviceAndStorage.storageUsageMb} MB` : 'Ready',
+        s: `${snap.library.pdfs} PDFs · ${snap.recentCapturedEvents.length} alerts`,
       },
     ];
     for (const it of items) {
@@ -656,10 +635,10 @@ export function renderAiAnalystPage(
         p.textContent = probeDiag.detail;
       } else if (lastServerInfo && !lastServerInfo.configured) {
         p.textContent =
-          'Tap "Analyze Everything" once your free Gemini API key is saved in Settings > Secrets, and NEXUS AI will inspect your audio engine, MKV/EAC3 pipeline, library, Brave/Google browsers, and recent events.';
+          'Tap "Analyze Everything" once your free Gemini API key is saved in Settings > Secrets, and NEXUS AI will inspect your audio engine, MKV/EAC3 pipeline, library, storage, and recent events.';
       } else {
         p.textContent =
-          'Tap "Analyze Everything — What\'s Up?" or ask a question below to inspect your live player health, codecs, browser sessions, storage, and any warnings.';
+          'Tap "Analyze Everything — What\'s Up?" or ask a question below to inspect your live player health, codecs, library, storage, and any warnings.';
       }
       card.appendChild(h);
       card.appendChild(p);
@@ -836,7 +815,7 @@ export function renderAiAnalystPage(
 
   analyzeBtn.addEventListener('click', () => {
     void sendAnalysisPrompt(
-      "Analyze the entire NEXUS #1 player right now and tell me what's up with audio, video/MKV, Brave & Google browsers, links, library, storage, and any warnings."
+      "Analyze the entire NEXUS #1 player right now and tell me what's up with audio, video/MKV, library, storage, and any warnings."
     );
   });
 

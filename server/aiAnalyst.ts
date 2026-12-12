@@ -1,7 +1,6 @@
 import { GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from '@google/genai';
 import type { Request, Response } from 'express';
 import fs from 'fs';
-import { getBrowserDiagnosticsSummary } from './browserEngine.ts';
 
 const PRIMARY_MODEL = 'gemini-4-hydrogen';
 const FALLBACK_FREE_MODEL = 'gemini-3.5-flash-lite';
@@ -33,7 +32,6 @@ function collectServerDiagnostics() {
     },
     ffmpegBinaryReady: fs.existsSync('/usr/bin/ffmpeg'),
     ffprobeBinaryReady: fs.existsSync('/usr/bin/ffprobe'),
-    browserEngine: getBrowserDiagnosticsSummary(),
   };
 }
 
@@ -129,7 +127,7 @@ export async function handleAiAnalyze(req: Request, res: Response): Promise<void
   const rawPrompt =
     typeof req.body?.prompt === 'string' && req.body.prompt.trim()
       ? req.body.prompt.trim().slice(0, 2000)
-      : "Analyze the entire NEXUS #1 player right now and tell me what's up with everything (audio, video/MKV, browser/links, library, performance, and any errors).";
+      : "Analyze the entire NEXUS #1 player right now and tell me what's up with everything (audio, video/MKV, library, performance, and any errors).";
 
   const clientSnapshot =
     req.body?.snapshot && typeof req.body.snapshot === 'object' ? req.body.snapshot : {};
@@ -155,17 +153,16 @@ export async function handleAiAnalyze(req: Request, res: Response): Promise<void
     serverRuntimeDiagnostics: collectServerDiagnostics(),
   };
 
-  const systemInstruction = `You are NEXUS AI, the built-in diagnostics & troubleshooting analyst for the NEXUS #1 media player, file manager, PDF reader, and streaming browser.
+  const systemInstruction = `You are NEXUS AI, the built-in diagnostics & troubleshooting analyst for the NEXUS #1 media player, file manager, and PDF reader.
 Your job is to look closely at the real live telemetry JSON provided by the app and tell the user clearly and honestly what's going on across all systems:
 1. Overall Verdict (1-2 crisp sentences on overall player health).
 2. Audio & Music Player (Web Audio state, tracks, playlists, audiobooks, any suspended AudioContext or decode alerts).
-3. Video & MKV / x265 / EAC3 Engine (native browser codec support, server FFmpeg transcoding/remuxing readiness, video playback history/favorites).
-4. Links, Brave & Google Browser (recent URLs, downloads, Chromium shell availability, shields/ads blocked, active streams/sessions).
-5. Library, Storage & Issues (file counts, private vault lock state, IndexedDB/storage usage, any captured errors/warnings and exact next action if something needs attention).
+3. Video & MKV / x265 / EAC3 Engine (native codec support, server FFmpeg transcoding/remuxing readiness, video playback history/favorites).
+4. Library, Storage & Issues (file counts, private vault lock state, IndexedDB/storage usage, any captured errors/warnings and exact next action if something needs attention).
 
 Rules:
 - Only cite real values present in the telemetry JSON. Never guess or fabricate numbers.
-- If a metric is 0 or an engine hasn't been started yet (e.g., WebAudio not triggered until first play, or Browser session not opened yet), explain that plainly rather than treating idle states as broken.
+- If a metric is 0 or an engine hasn't been started yet (e.g., WebAudio not triggered until first play), explain that plainly rather than treating idle states as broken.
 - Keep your answer concise, practical, well-structured with plain headings/bullets, and friendly. No hype or internal developer code names.`;
 
   const contents = [
