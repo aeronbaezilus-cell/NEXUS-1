@@ -24,82 +24,161 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install dependencies
+      - name: Install project dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
-      - name: Build NEXUS #1 PC & Windows Bundle
+      - name: Build NEXUS PC bundle
         run: npm run build:pc
 
-      - name: Package Windows Desktop App (.exe)
+      - name: Verify staged desktop files
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Write-Host "Creating packager directory..."
-          New-Item -ItemType Directory -Force -Path pc-packager-tmp | Out-Null
-          
-          Write-Host "Initializing package.json..."
-          Set-Content -Path "pc-packager-tmp\package.json" -Value "{`"type`":`"module`"}" -Encoding utf8
-          
-          Write-Host "Installing electron and @electron/packager..."
-          Push-Location pc-packager-tmp
-          npm install --no-audit --no-fund electron @electron/packager
-          if ($LASTEXITCODE -ne 0) { throw "npm install failed with exit code $LASTEXITCODE" }
-          Pop-Location
-          
-          Write-Host "Writing run-packager.js..."
-          Set-Content -Path "pc-packager-tmp\run-packager.js" -Value @"
-          import packager from '@electron/packager';
-          import path from 'path';
-          import { fileURLToPath } from 'url';
-          const __dirname = path.dirname(fileURLToPath(import.meta.url));
-          async function run() {
-            try {
-              const paths = await packager({
-                dir: path.resolve(__dirname, '../pc-dist/app'),
-                name: 'NEXUS #1',
-                platform: 'win32',
-                arch: 'x64',
-                icon: path.resolve(__dirname, '../pc-dist/nexus-icon.ico'),
-                out: path.resolve(__dirname, '../pc-out'),
-                overwrite: true,
-                asar: false
-              });
-              console.log('Packaged successfully:', paths);
-            } catch (err) {
-              console.error('Packaging error:', err);
-              process.exit(1);
+
+          if (-not (Test-Path 'pc-dist/app/index.html')) {
+            throw 'Missing pc-dist/app/index.html. The PC bundle step did not create the desktop app.'
+          }
+
+          if (-not (Test-Path 'pc-dist/app/electron-main.cjs')) {
+            throw 'Missing pc-dist/app/electron-main.cjs.'
+          }
+
+          if (-not (Test-Path 'pc-dist/portable/nexus-1.html')) {
+            throw 'Missing pc-dist/portable/nexus-1.html.'
+          }
+
+          Write-Host 'Desktop and portable bundle files verified.'
+
+      - name: Install Electron Packager in an isolated folder
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          if (Test-Path 'pc-packager-tmp') {
+            Remove-Item 'pc-packager-tmp' -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Force -Path 'pc-packager-tmp' | Out-Null
+          Push-Location 'pc-packager-tmp'
+
+          try {
+            npm init -y
+            if ($LASTEXITCODE -ne 0) {
+              throw "npm init failed with exit code $LASTEXITCODE"
+            }
+
+            npm install --no-audit --no-fund electron @electron/packager
+            if ($LASTEXITCODE -ne 0) {
+              throw "Installing Electron and @electron/packager failed with exit code $LASTEXITCODE"
+            }
+
+            if (-not (Test-Path 'node_modules/@electron/packager')) {
+              throw 'The @electron/packager package was not installed.'
+            }
+
+            if (-not (Test-Path 'node_modules/electron')) {
+              throw 'The electron package was not installed.'
             }
           }
-          run();
-          "@ -Encoding utf8
+          finally {
+            Pop-Location
+          }
 
-          Write-Host "Executing packager script..."
-          node pc-packager-tmp\run-packager.js
-          if ($LASTEXITCODE -ne 0) { throw "Packager execution failed with exit code $LASTEXITCODE" }
+      - name: Package Windows Desktop App
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
 
-          Write-Host "Locating packaged output directory..."
-          $builtDir = Get-ChildItem -Path "pc-out" -Directory | Select-Object -First 1
-          if (-not $builtDir) { throw "Packaged directory not found in pc-out" }
-          Write-Host "Found packaged directory: $($builtDir.FullName)"
+          $packagerModule = Join-Path $PWD 'pc-packager-tmp/node_modules/@electron/packager'
+          $appDir = Join-Path $PWD 'pc-dist/app'
+          $outDir = Join-Path $PWD 'pc-out'
+          $iconPath = Join-Path $PWD 'pc-dist/nexus-icon.ico'
 
-          Write-Host "Compressing Windows app archive..."
-          Compress-Archive -Path "$($builtDir.FullName)\*" -DestinationPath "NEXUS-1-Windows-x64.zip" -Force
-          
-          Write-Host "Compressing portable PC archive..."
-          Compress-Archive -Path "pc-dist\portable\*" -DestinationPath "NEXUS-1-PC-Portable.zip" -Force
-          
-          Write-Host "Build and packaging completed successfully."
+          if (-not (Test-Path $appDir)) {
+            throw "Desktop app folder not found: $appDir"
+          }
 
-      - name: Upload NEXUS #1 Windows App (.exe)
+          if (Test-Path $outDir) {
+            Remove-Item $outDir -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          @'
+          import { packager } from '@electron/packager';
+          import path from 'node:path';
+          import { fileURLToPath } from 'node:url';
+
+          const here = path.dirname(fileURLToPath(import.meta.url));
+          const options = {
+            dir: path.resolve(here, '../pc-dist/app'),
+            name: 'NEXUS-1',
+            executableName: 'NEXUS-1',
+            platform: 'win32',
+            arch: 'x64',
+            out: path.resolve(here, '../pc-out'),
+            overwrite: true,
+            asar: false
+          };
+
+          const fs = await import('node:fs');
+          const electronPackagePath = path.resolve(here, 'node_modules/electron/package.json');
+          const electronPackage = JSON.parse(fs.readFileSync(electronPackagePath, 'utf8'));
+          options.electronVersion = electronPackage.version;
+
+          const iconPath = path.resolve(here, '../pc-dist/nexus-icon.ico');
+          if (fs.existsSync(iconPath)) {
+            options.icon = iconPath;
+          }
+
+          const paths = await packager(options);
+          console.log('Packaged successfully:', paths);
+          '@ | Set-Content -Path 'pc-packager-tmp/run-packager.mjs' -Encoding utf8
+
+          Push-Location 'pc-packager-tmp'
+          try {
+            node run-packager.mjs
+            if ($LASTEXITCODE -ne 0) {
+              throw "Electron Packager failed with exit code $LASTEXITCODE"
+            }
+          }
+          finally {
+            Pop-Location
+          }
+
+          $builtDir = Get-ChildItem -Path 'pc-out' -Directory | Select-Object -First 1
+          if (-not $builtDir) {
+            throw 'Electron Packager completed without creating an output directory.'
+          }
+
+          $exe = Get-ChildItem -Path $builtDir.FullName -Filter '*.exe' -File | Select-Object -First 1
+          if (-not $exe) {
+            throw "No .exe was found in $($builtDir.FullName)."
+          }
+
+          Compress-Archive -Path (Join-Path $builtDir.FullName '*') -DestinationPath 'NEXUS-1-Windows-x64.zip' -Force
+
+          if (-not (Test-Path 'pc-dist/portable')) {
+            throw 'Portable PC folder is missing.'
+          }
+
+          Compress-Archive -Path 'pc-dist/portable/*' -DestinationPath 'NEXUS-1-PC-Portable.zip' -Force
+
+          Write-Host "Windows executable created: $($exe.FullName)"
+          Write-Host 'Windows and portable ZIP archives created.'
+
+      - name: Upload NEXUS Windows App
         uses: actions/upload-artifact@v4
         with:
           name: NEXUS-1-Windows-PC-App
           path: NEXUS-1-Windows-x64.zip
+          if-no-files-found: error
           retention-days: 30
 
-      - name: Upload NEXUS #1 Portable PC Package
+      - name: Upload NEXUS Portable PC Package
         uses: actions/upload-artifact@v4
         with:
           name: NEXUS-1-PC-Portable
           path: NEXUS-1-PC-Portable.zip
+          if-no-files-found: error
           retention-days: 30
