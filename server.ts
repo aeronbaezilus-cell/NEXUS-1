@@ -18,27 +18,7 @@ import {
   handleServeSegment,
   handleUploadChunk,
 } from './server/videoEngine.ts';
-import {
-  handleBrowserClearData,
-  handleBrowserFrame,
-  handleBrowserInput,
-  handleBrowserMjpeg,
-  handleBrowserNavigate,
-  handleBrowserSession,
-  handleBrowserState,
-  handleBrowserViewport,
-  handleDownloadStream,
-  handleProxyVideoStream,
-  handleResolveLink,
-} from './server/browserEngine.ts';
 import { handleAiAnalyze, handleAiStatus } from './server/aiAnalyst.ts';
-import {
-  handleDeleteDownloadJob,
-  handleGetDownloadJob,
-  handleInspectVideoUrl,
-  handleServeDownloadJobFile,
-  handleStartDownloadJob,
-} from './server/urlDownloader.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -185,31 +165,12 @@ async function startServer() {
       hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
       ffmpegReady: true,
       videoStreaming: true,
-      browserReady: true,
       aiReady: Boolean(process.env.GEMINI_API_KEY),
     });
   });
 
   app.get('/api/ai/status', handleAiStatus);
   app.post('/api/ai/analyze', handleAiAnalyze);
-
-  app.post('/api/browser/session', handleBrowserSession);
-  app.get('/api/browser/state', handleBrowserState);
-  app.post('/api/browser/navigate', handleBrowserNavigate);
-  app.post('/api/browser/viewport', handleBrowserViewport);
-  app.post('/api/browser/input', handleBrowserInput);
-  app.post('/api/browser/clear-data', handleBrowserClearData);
-  app.get('/api/browser/mjpeg/:profile', handleBrowserMjpeg);
-  app.get('/api/browser/frame/:profile', handleBrowserFrame);
-  app.post('/api/browser/resolve-link', handleResolveLink);
-  app.get('/api/browser/proxy-stream', handleProxyVideoStream);
-  app.get('/api/browser/download', handleDownloadStream);
-
-  app.post('/api/video-url/inspect', handleInspectVideoUrl);
-  app.post('/api/video-url/job', handleStartDownloadJob);
-  app.get('/api/video-url/job/:id', handleGetDownloadJob);
-  app.get('/api/video-url/job/:id/file', handleServeDownloadJobFile);
-  app.delete('/api/video-url/job/:id', handleDeleteDownloadJob);
 
   app.post(
     '/api/video/probe-header',
@@ -281,7 +242,7 @@ async function startServer() {
     }
     const { html: htmlWithServer, gz } = getCachedGzippedHtml(file, req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     if (gz) {
       res.setHeader('Content-Encoding', 'gzip');
       res.setHeader('Vary', 'Accept-Encoding');
@@ -354,7 +315,7 @@ async function startServer() {
     if (symphonyHtml) {
       const { html: htmlWithServer, gz } = getCachedGzippedHtml(symphonyHtml, req);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       if (gz) {
         res.setHeader('Content-Encoding', 'gzip');
         res.setHeader('Vary', 'Accept-Encoding');
