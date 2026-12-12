@@ -33,12 +33,20 @@ jobs:
       - name: Package Windows Desktop App (.exe)
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Creating packager directory..."
           New-Item -ItemType Directory -Force -Path pc-packager-tmp | Out-Null
+          
+          Write-Host "Initializing package.json..."
           Set-Content -Path "pc-packager-tmp\package.json" -Value "{`"type`":`"module`"}" -Encoding utf8
+          
+          Write-Host "Installing electron and @electron/packager..."
           Push-Location pc-packager-tmp
-          npm install --no-audit --no-fund electron @electron/packager | Out-Null
+          npm install --no-audit --no-fund electron @electron/packager
+          if ($LASTEXITCODE -ne 0) { throw "npm install failed with exit code $LASTEXITCODE" }
           Pop-Location
           
+          Write-Host "Writing run-packager.js..."
           Set-Content -Path "pc-packager-tmp\run-packager.js" -Value @"
           import packager from '@electron/packager';
           import path from 'path';
@@ -65,14 +73,22 @@ jobs:
           run();
           "@ -Encoding utf8
 
+          Write-Host "Executing packager script..."
           node pc-packager-tmp\run-packager.js
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { throw "Packager execution failed with exit code $LASTEXITCODE" }
 
+          Write-Host "Locating packaged output directory..."
           $builtDir = Get-ChildItem -Path "pc-out" -Directory | Select-Object -First 1
           if (-not $builtDir) { throw "Packaged directory not found in pc-out" }
-          
+          Write-Host "Found packaged directory: $($builtDir.FullName)"
+
+          Write-Host "Compressing Windows app archive..."
           Compress-Archive -Path "$($builtDir.FullName)\*" -DestinationPath "NEXUS-1-Windows-x64.zip" -Force
+          
+          Write-Host "Compressing portable PC archive..."
           Compress-Archive -Path "pc-dist\portable\*" -DestinationPath "NEXUS-1-PC-Portable.zip" -Force
+          
+          Write-Host "Build and packaging completed successfully."
 
       - name: Upload NEXUS #1 Windows App (.exe)
         uses: actions/upload-artifact@v4
