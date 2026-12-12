@@ -2318,6 +2318,18 @@ public class InternalStoragePlugin extends Plugin {
       'import android.content.Intent;\nimport com.getcapacitor.BridgeActivity;',
     );
   }
+  if (!updatedMain.includes('import android.graphics.Color;')) {
+    updatedMain = updatedMain.replace(
+      'import com.getcapacitor.BridgeActivity;',
+      'import android.graphics.Color;\nimport com.getcapacitor.BridgeActivity;',
+    );
+  }
+  if (!updatedMain.includes('import android.view.View;')) {
+    updatedMain = updatedMain.replace(
+      'import com.getcapacitor.BridgeActivity;',
+      'import android.view.View;\nimport com.getcapacitor.BridgeActivity;',
+    );
+  }
   if (!updatedMain.includes('import android.view.WindowManager;')) {
     updatedMain = updatedMain.replace(
       'import com.getcapacitor.BridgeActivity;',
@@ -2328,6 +2340,24 @@ public class InternalStoragePlugin extends Plugin {
     updatedMain = updatedMain.replace(
       'import com.getcapacitor.BridgeActivity;',
       'import androidx.activity.OnBackPressedCallback;\nimport com.getcapacitor.BridgeActivity;',
+    );
+  }
+  if (!updatedMain.includes('import androidx.core.graphics.Insets;')) {
+    updatedMain = updatedMain.replace(
+      'import com.getcapacitor.BridgeActivity;',
+      'import androidx.core.graphics.Insets;\nimport com.getcapacitor.BridgeActivity;',
+    );
+  }
+  if (!updatedMain.includes('import androidx.core.view.ViewCompat;')) {
+    updatedMain = updatedMain.replace(
+      'import com.getcapacitor.BridgeActivity;',
+      'import androidx.core.view.ViewCompat;\nimport com.getcapacitor.BridgeActivity;',
+    );
+  }
+  if (!updatedMain.includes('import androidx.core.view.WindowInsetsCompat;')) {
+    updatedMain = updatedMain.replace(
+      'import com.getcapacitor.BridgeActivity;',
+      'import androidx.core.view.WindowInsetsCompat;\nimport com.getcapacitor.BridgeActivity;',
     );
   }
   if (!updatedMain.includes('registerPlugin(InternalStoragePlugin.class)')) {
@@ -2345,6 +2375,18 @@ public class InternalStoragePlugin extends Plugin {
   if (!updatedMain.includes('__NEXUS_BACK_HANDLER__')) {
     const backHook = [
       'super.onCreate(savedInstanceState);',
+      '        try {',
+      '            View rootContent = findViewById(android.R.id.content);',
+      '            if (rootContent != null) {',
+      '                rootContent.setBackgroundColor(Color.parseColor("#09090b"));',
+      '                ViewCompat.setOnApplyWindowInsetsListener(rootContent, (v, windowInsets) -> {',
+      '                    Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());',
+      '                    v.setPadding(insets.left, insets.top, insets.right, insets.bottom);',
+      '                    return WindowInsetsCompat.CONSUMED;',
+      '                });',
+      '                ViewCompat.requestApplyInsets(rootContent);',
+      '            }',
+      '        } catch (Throwable ignored) {}',
       '        InternalStoragePlugin.queueIncomingIntent(getIntent());',
       '        try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable ignored) {}',
       '        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {',

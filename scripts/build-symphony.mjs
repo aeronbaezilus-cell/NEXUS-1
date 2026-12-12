@@ -63,9 +63,14 @@ async function main() {
   const manifestLink = html.includes('manifest.webmanifest')
     ? ''
     : '<link rel="manifest" href="./manifest.webmanifest" />';
+  const navInsetStyle =
+    '<style id="__nexus-nav-inset-fix__">' +
+    '.nexus-bottom-nav{height:auto!important;min-height:calc(4.75rem + env(safe-area-inset-bottom,0px));padding-top:6px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}' +
+    '.nexus-above-nav{bottom:calc(5.25rem + env(safe-area-inset-bottom,0px))!important}' +
+    '</style>';
   html =
     html.slice(0, headCloseIdx) +
-    `${manifestLink}${bootstrapTag}<script>${engineJs}</script>` +
+    `${manifestLink}${bootstrapTag}${navInsetStyle}<script>${engineJs}</script>` +
     html.slice(headCloseIdx);
 
   // 2. Patch oS() to load bundled local ./ffmpeg (worker.js with WORKERFS loopback Range reader) ahead of server/CDN
@@ -587,6 +592,24 @@ async function main() {
   const e9Patch = 'async function E9(e){let t=!1,n=(e==null?void 0:e.preferHighRes)??!0,';
   if (!html.includes(e9Orig)) throw new Error('Missing E9 keepScreenOn hook');
   html = html.replace(e9Orig, e9Patch);
+
+  // 38. Lift mobile Primary workspaces nav bar (Audio, PDFs, Files, Wallpapers) & mobile floating bars above Android/browser navigation buttons
+  const navOrig =
+    '!d&&(0,$.jsx)(`nav`,{"aria-label":`Primary workspaces`,className:`relative z-30 grid h-14 shrink-0 grid-cols-4 border-t border-zinc-800/80';
+  const navPatch =
+    '!d&&(0,$.jsx)(`nav`,{"aria-label":`Primary workspaces`,className:`relative z-30 grid nexus-bottom-nav shrink-0 grid-cols-4 border-t border-zinc-800/80';
+  if (!html.includes(navOrig)) throw new Error('Missing Primary workspaces nav hook');
+  html = html.replace(navOrig, navPatch);
+
+  for (const [bOrig, bPatch] of [
+    ['pointer-events-none fixed inset-x-0 bottom-16 z-30 px-3', 'pointer-events-none fixed inset-x-0 nexus-above-nav z-30 px-3'],
+    ['fixed inset-x-0 z-30 ${rn?`bottom-5 left-60 px-6`:`bottom-16 px-3`}', 'fixed inset-x-0 z-30 ${rn?`bottom-5 left-60 px-6`:`nexus-above-nav px-3`}'],
+    ['fixed inset-x-0 z-30 ${ee?`bottom-6 left-60 px-6`:`bottom-16 px-3`}', 'fixed inset-x-0 z-30 ${ee?`bottom-6 left-60 px-6`:`nexus-above-nav px-3`}'],
+    ['playing in background audio mode`,className:`fixed bottom-16 right-4 left-4 z-50', 'playing in background audio mode`,className:`fixed nexus-above-nav right-4 left-4 z-50'],
+  ]) {
+    if (!html.includes(bOrig)) throw new Error(`Missing mobile bottom bar hook: ${bOrig}`);
+    html = html.replace(bOrig, bPatch);
+  }
 
   fs.writeFileSync(outputHtmlPath, html, 'utf8');
   console.log(
