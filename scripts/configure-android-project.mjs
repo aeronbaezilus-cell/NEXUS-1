@@ -1840,6 +1840,7 @@ public class InternalStoragePlugin extends Plugin {
     public void renameFileAtPath(PluginCall call) {
         final String abs = call.getString("absolutePath", "");
         final String rawNewName = call.getString("newName", "");
+        final long reqMtimeMs = call.getDouble("lastModifiedMs", 0.0).longValue();
         SCAN_EXEC.execute(() -> {
             JSObject res = new JSObject();
             boolean renamed = false;
@@ -1849,9 +1850,13 @@ public class InternalStoragePlugin extends Plugin {
                 File parent = src.getParentFile();
                 if (src.exists() && parent != null) {
                     File dst = new File(parent, cleanName);
-                    long mtime = src.lastModified();
+                    long mtime = reqMtimeMs > 0L ? reqMtimeMs : src.lastModified();
                     try {
-                        renamed = src.renameTo(dst);
+                        if (dst.getAbsolutePath().equals(src.getAbsolutePath())) {
+                            renamed = true;
+                        } else {
+                            renamed = src.renameTo(dst);
+                        }
                     } catch (Throwable ignored) {}
                     if (!renamed && !src.getAbsolutePath().equals(dst.getAbsolutePath())) {
                         try (FileInputStream fis = new FileInputStream(src)) {
@@ -1866,9 +1871,27 @@ public class InternalStoragePlugin extends Plugin {
                     if (renamed) {
                         if (mtime > 0L) dst.setLastModified(mtime);
                         triggerMediaScanSync(
-                            new String[] { src.getAbsolutePath(), dst.getAbsolutePath() },
-                            new String[] { null, guessMime(dst.getName(), null) }
+                            dst.getAbsolutePath().equals(src.getAbsolutePath())
+                                ? new String[] { dst.getAbsolutePath() }
+                                : new String[] { src.getAbsolutePath(), dst.getAbsolutePath() },
+                            dst.getAbsolutePath().equals(src.getAbsolutePath())
+                                ? new String[] { guessMime(dst.getName(), null) }
+                                : new String[] { null, guessMime(dst.getName(), null) }
                         );
+                        if (mtime > 0L) {
+                            try { dst.setLastModified(mtime); } catch (Throwable ignored) {}
+                            try {
+                                Uri filesUri = MediaStore.Files.getContentUri("external");
+                                ContentValues dv = new ContentValues();
+                                dv.put(MediaStore.MediaColumns.DATE_MODIFIED, mtime / 1000L);
+                                getContext().getContentResolver().update(
+                                    filesUri,
+                                    dv,
+                                    MediaStore.MediaColumns.DATA + "=?",
+                                    new String[] { dst.getAbsolutePath() }
+                                );
+                            } catch (Throwable ignored) {}
+                        }
                         File root = Environment.getExternalStorageDirectory();
                         String rootPath = root != null ? root.getAbsolutePath() : "/storage/emulated/0";
                         String newAbs = dst.getAbsolutePath();
@@ -1877,11 +1900,64 @@ public class InternalStoragePlugin extends Plugin {
                         res.put("newAbsolutePath", newAbs);
                         res.put("newRelativePath", rel);
                         res.put("newFolderPath", slash > 0 ? rel.substring(0, slash) : "");
+                        res.put("lastModified", mtime > 0L ? mtime : dst.lastModified());
                     }
                 }
             }
             res.put("renamed", renamed);
             res.put("needsAllFilesAccess", !renamed && Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager());
+            call.resolve(res);
+        });
+    }
+
+    @PluginMethod
+    public void setFileLastModified(PluginCall call) {
+        final String abs = call.getString("absolutePath", "");
+        final long targetMs = call.getDouble("lastModifiedMs", 0.0).longValue();
+        SCAN_EXEC.execute(() -> {
+            JSObject res = new JSObject();
+            boolean updated = false;
+            if (abs != null && !abs.isEmpty() && targetMs > 0L) {
+                File dest = new File(abs);
+                if (dest.exists() && dest.isFile()) {
+                    try {
+                        updated = dest.setLastModified(targetMs);
+                    } catch (Throwable ignored) {}
+                    try {
+                        Uri filesUri = MediaStore.Files.getContentUri("external");
+                        ContentValues dv = new ContentValues();
+                        dv.put(MediaStore.MediaColumns.DATE_MODIFIED, targetMs / 1000L);
+                        int rows = getContext().getContentResolver().update(
+                            filesUri,
+                            dv,
+                            MediaStore.MediaColumns.DATA + "=?",
+                            new String[] { dest.getAbsolutePath() }
+                        );
+                        if (rows > 0) updated = true;
+                    } catch (Throwable ignored) {}
+                    triggerMediaScanSync(
+                        new String[] { dest.getAbsolutePath() },
+                        new String[] { guessMime(dest.getName(), null) }
+                    );
+                    try {
+                        if (dest.setLastModified(targetMs)) updated = true;
+                    } catch (Throwable ignored) {}
+                    try {
+                        Uri filesUri = MediaStore.Files.getContentUri("external");
+                        ContentValues dv = new ContentValues();
+                        dv.put(MediaStore.MediaColumns.DATE_MODIFIED, targetMs / 1000L);
+                        getContext().getContentResolver().update(
+                            filesUri,
+                            dv,
+                            MediaStore.MediaColumns.DATA + "=?",
+                            new String[] { dest.getAbsolutePath() }
+                        );
+                    } catch (Throwable ignored) {}
+                    res.put("lastModified", updated ? targetMs : dest.lastModified());
+                }
+            }
+            res.put("updated", updated);
+            res.put("needsAllFilesAccess", !updated && Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager());
             call.resolve(res);
         });
     }
@@ -2075,6 +2151,10 @@ public class InternalStoragePlugin extends Plugin {
 
             if (tmp != null && tmp.exists() && tmp.length() > 0 && abs != null && !abs.isEmpty()) {
                 File dest = new File(abs);
+                final long preWriteMtimeMs = (dest.exists() && dest.lastModified() > 0L) ? dest.lastModified() : 0L;
+                final long keepMs = (preserveMs > 0L && (preWriteMtimeMs <= 0L || preserveMs <= preWriteMtimeMs + 5000L))
+                    ? preserveMs
+                    : (preWriteMtimeMs > 0L ? preWriteMtimeMs : preserveMs);
                 File parent = dest.getParentFile();
                 if (parent != null && !parent.exists()) {
                     try { parent.mkdirs(); } catch (Throwable ignored) {}
@@ -2090,6 +2170,9 @@ public class InternalStoragePlugin extends Plugin {
                             copyStreamToFile(fis, stage);
                         }
                         if (stage.exists() && stage.length() == tmp.length()) {
+                            if (keepMs > 0L) {
+                                try { stage.setLastModified(keepMs); } catch (Throwable ignored) {}
+                            }
                             boolean movedOld = false;
                             if (dest.exists()) {
                                 movedOld = dest.renameTo(oldBak);
@@ -2147,18 +2230,21 @@ public class InternalStoragePlugin extends Plugin {
                     }
                 }
 
-                // Refresh Android's MediaStore metadata & album art cache so the phone updates immediately
+                // Preserve original file timestamp BEFORE & AFTER MediaStore metadata refresh
                 boolean rescanned = false;
                 if (written) {
-                    long touchMs = Math.max(System.currentTimeMillis(), preserveMs > 0L ? preserveMs + 2000L : 0L);
-                    try { dest.setLastModified(touchMs); } catch (Throwable ignored) {}
+                    if (keepMs > 0L) {
+                        try { dest.setLastModified(keepMs); } catch (Throwable ignored) {}
+                    }
 
                     try {
                         Uri audioUri = findMediaStoreUriForPath(dest.getAbsolutePath());
                         if (audioUri != null) {
                             ContentValues cv = new ContentValues();
                             cv.put(MediaStore.MediaColumns.SIZE, dest.length());
-                            cv.put(MediaStore.MediaColumns.DATE_MODIFIED, touchMs / 1000L);
+                            if (keepMs > 0L) {
+                                cv.put(MediaStore.MediaColumns.DATE_MODIFIED, keepMs / 1000L);
+                            }
                             if (tagTitle != null && !tagTitle.trim().isEmpty()) {
                                 cv.put(MediaStore.Audio.Media.TITLE, tagTitle.trim());
                             }
@@ -2177,11 +2263,23 @@ public class InternalStoragePlugin extends Plugin {
                         new String[] { guessMime(dest.getName(), null) }
                     );
 
-                    if (preserveMs > 0L) {
-                        try { dest.setLastModified(preserveMs); } catch (Throwable ignored) {}
+                    if (keepMs > 0L) {
+                        try { dest.setLastModified(keepMs); } catch (Throwable ignored) {}
+                        try {
+                            Uri filesUri = MediaStore.Files.getContentUri("external");
+                            ContentValues dv = new ContentValues();
+                            dv.put(MediaStore.MediaColumns.DATE_MODIFIED, keepMs / 1000L);
+                            dv.put(MediaStore.MediaColumns.SIZE, dest.length());
+                            getContext().getContentResolver().update(
+                                filesUri,
+                                dv,
+                                MediaStore.MediaColumns.DATA + "=?",
+                                new String[] { dest.getAbsolutePath() }
+                            );
+                        } catch (Throwable ignored) {}
                     }
                     res.put("size", dest.length());
-                    res.put("lastModified", dest.lastModified());
+                    res.put("lastModified", keepMs > 0L ? keepMs : dest.lastModified());
                 }
 
                 res.put("mediaStoreRescanned", rescanned);

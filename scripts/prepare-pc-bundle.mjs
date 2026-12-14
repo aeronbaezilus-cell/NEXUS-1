@@ -209,8 +209,17 @@ contextBridge.exposeInMainWorld('__NEXUS_DESKTOP__', {
       bytes,
       preserveLastModifiedMs: Number(preserveLastModifiedMs) || 0,
     }),
-  renameNativeFile: (absolutePath, newName) =>
-    ipcRenderer.invoke('nexus:rename-native-file', { absolutePath, newName }),
+  renameNativeFile: (absolutePath, newName, lastModifiedMs) =>
+    ipcRenderer.invoke('nexus:rename-native-file', {
+      absolutePath,
+      newName,
+      lastModifiedMs: Number(lastModifiedMs) || 0,
+    }),
+  setNativeFileTime: (absolutePath, lastModifiedMs) =>
+    ipcRenderer.invoke('nexus:set-native-mtime', {
+      absolutePath,
+      lastModifiedMs: Number(lastModifiedMs) || 0,
+    }),
   deleteNativeFile: (absolutePath) =>
     ipcRenderer.invoke('nexus:delete-native-file', { absolutePath }),
   moveNativeFile: (absolutePath, targetDir) =>
@@ -510,6 +519,11 @@ if (!gotLock) {
               ? Buffer.from(rawBytes, 'base64')
               : null;
         if (!buf || buf.length === 0) return { written: false, error: 'Empty payload' };
+        const prevMtimeMs = fs.existsSync(abs) ? Number(fs.statSync(abs).mtimeMs || 0) : 0;
+        const reqMs = Number(payload?.preserveLastModifiedMs || 0);
+        const keepMs = (reqMs > 0 && (prevMtimeMs <= 0 || reqMs <= prevMtimeMs + 5000))
+          ? reqMs
+          : (prevMtimeMs > 0 ? prevMtimeMs : reqMs);
         const parent = path.dirname(abs);
         if (!fs.existsSync(parent)) fs.mkdirSync(parent, { recursive: true });
         const tmp = path.join(parent, '.' + path.basename(abs) + '.nxtmp_' + Date.now());
@@ -520,16 +534,15 @@ if (!gotLock) {
           fs.writeFileSync(abs, buf);
           try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
         }
-        const keepMs = Number(payload?.preserveLastModifiedMs || 0);
         if (keepMs > 0) {
-          const sec = keepMs / 1000;
-          try { fs.utimesSync(abs, sec, sec); } catch {}
+          const dt = new Date(keepMs);
+          try { fs.utimesSync(abs, dt, dt); } catch {}
         }
         const st = fs.statSync(abs);
         return {
           written: true,
           size: st.size,
-          lastModified: Math.round(st.mtimeMs || Date.now()),
+          lastModified: keepMs > 0 ? Math.round(keepMs) : Math.round(st.mtimeMs || Date.now()),
         };
       } catch (err) {
         return { written: false, error: err && err.message ? err.message : 'Write failed' };
@@ -540,21 +553,44 @@ if (!gotLock) {
       try {
         const abs = String(payload?.absolutePath || '').trim();
         const cleanName = path.basename(String(payload?.newName || '').trim()).replace(/[\\/:*?"<>|]/g, '');
+        const reqMs = Number(payload?.lastModifiedMs || 0);
         if (!abs || abs.includes('\\0') || !cleanName || cleanName === '.' || cleanName === '..') {
           return { renamed: false };
         }
         if (!fs.existsSync(abs)) return { renamed: false };
+        const prevMs = Number(fs.statSync(abs).mtimeMs || 0);
+        const keepMs = reqMs > 0 ? reqMs : prevMs;
         const dst = path.join(path.dirname(abs), cleanName);
         if (dst !== abs) {
           fs.renameSync(abs, dst);
+        }
+        if (keepMs > 0) {
+          const dt = new Date(keepMs);
+          try { fs.utimesSync(dst, dt, dt); } catch {}
         }
         return {
           renamed: true,
           newAbsolutePath: dst,
           newName: cleanName,
+          lastModified: keepMs > 0 ? Math.round(keepMs) : undefined,
         };
       } catch {
         return { renamed: false };
+      }
+    });
+
+    ipcMain.handle('nexus:set-native-mtime', (_event, payload) => {
+      try {
+        const abs = String(payload?.absolutePath || '').trim();
+        const ms = Number(payload?.lastModifiedMs || 0);
+        if (!abs || abs.includes('\\0') || !(ms > 0) || !fs.existsSync(abs)) {
+          return { updated: false };
+        }
+        const dt = new Date(ms);
+        fs.utimesSync(abs, dt, dt);
+        return { updated: true, lastModified: Math.round(ms) };
+      } catch {
+        return { updated: false };
       }
     });
 
