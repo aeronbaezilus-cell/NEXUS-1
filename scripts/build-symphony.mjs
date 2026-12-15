@@ -205,7 +205,7 @@ async function main() {
   const appSyncOrig =
     'ci=si?pt:null;return(0,$.jsxs)(`div`,{className:`relative flex h-dvh w-full overflow-hidden bg-[#09090b] text-zinc-100`,';
   const appSyncPatch =
-    'ci=si?pt:null;(0,L.useEffect)(()=>{window.__KURODECK_VIDEO_BRIDGE__=Object.assign(window.__KURODECK_VIDEO_BRIDGE__||{},{getFFmpeg:sS,workerFs:X9.WORKERFS,getFile:m9});window.__NEXUS_AUDIO_PLAYER_CONTROLS__={togglePlayPause:Pr,seekDelta:d=>{let el=P.current;if(el)Fr(Math.max(0,Math.min((Number.isFinite(el.duration)?el.duration:ue||Nr||0)||999999,(el.currentTime||0)+d)))},adjustVolume:d=>Ir((ve.current||0)+d),toggleMute:()=>{if(ve.current>.01){window.__NX_PREV_VOL__=ve.current,Ir(0)}else Ir(window.__NX_PREV_VOL__||.95)},openSearch:()=>{let nh=window.__NEXUS_HUB__;nh&&nh.openSection&&nh.openSection(`history`)}};return()=>{delete window.__NEXUS_AUDIO_PLAYER_CONTROLS__}},[Pr,Fr,Ir,ue,Nr]);(0,L.useEffect)(()=>{let __nh=window.__NEXUS_HUB__;__nh&&__nh.syncAppState&&__nh.syncAppState({allEntries:m,audioEntries:Vn,videoEntries:Wn,pdfEntries:Hn,folders:g,trackMetaMap:Kn,videoMetaMap:qn,pdfStates:ht,playlists:te,gestureLockEnabled:gn,lockSensitiveFolders:en.lockSensitiveFolders,lockedFolderPaths:en.lockedFolderPaths,isSecurityUnlocked:_n,activeWorkspace:f,wallpaperActive:si,setWorkspace:p,playAudioTrack:(e,t)=>void xr(e,t),toggleSongFavorite:e=>void Dr(e),openPdf:zn,togglePdfStar:e=>{let t=Hn.find(t=>t.id===e);vt(n=>{let r=n[e],i={...r,id:e,starred:!(r!=null&&r.starred),lastOpenedAt:(r==null?void 0:r.lastOpenedAt)||0,addedAt:(r==null?void 0:r.addedAt)||(t==null?void 0:t.lastModified)||Date.now(),currentPage:(r==null?void 0:r.currentPage)||1,totalPages:(r==null?void 0:r.totalPages)||0,zoom:(r==null?void 0:r.zoom)||1};return Y5(i),{...n,[e]:i}})},createPlaylist:e=>{let t={id:`pl:${Date.now()}`,name:e,trackIds:[],createdAt:Date.now()};I5(t),N(e=>[...e,t])},createPlaylistWithTracks:(e,t)=>{let n={id:`pl:${Date.now()}`,name:e,trackIds:Array.from(new Set(t)),createdAt:Date.now()};I5(n),N(e=>[...e,n]),U(`Created "${e}" with ${n.trackIds.length} track(s)`)},addTrackToPlaylist:(e,t)=>{N(n=>n.map(n=>{if(n.id!==e||n.trackIds.includes(t))return n;let r={...n,trackIds:[...n.trackIds,t]};return I5(r),r}))},removeTrackFromPlaylist:(e,t)=>{N(n=>n.map(n=>{if(n.id!==e)return n;let r={...n,trackIds:n.trackIds.filter(e=>e!==t)};return I5(r),r}))},deletePlaylist:e=>{L5(e),N(t=>t.filter(t=>t.id!==e))},clearRecentlyPlayed:()=>{let e=[];j(t=>{let n={...t};for(let[r,i]of Object.entries(t))if(i.lastPlayedAt>0){let t={...i,lastPlayedAt:0};n[r]=t,e.push(t)}return n});for(let t of e)N5(t);U(`Cleared playback history`)},openGestureSecurity:K,requestUnlockFolder:(e,t,n)=>G(e,t,n),toggleFolderSensitive:Rn,lockNow:W,openPermissions:()=>k(!0),uploadToFolder:qr,createFolder:Kr,getVideoFile:e=>m9(e),injectAndOpenEntry:e=>{if(!e)return;h(p=>p.some(x=>x.id===e.id)?p:[e,...p]);if(e.category===`pdf`){zn(e),p(`pdf`);return}if(e.category===`audio`){setTimeout(()=>{void xr(e.id,[e.id,...Vn.map(a=>a.id)]),p(`audio`)},60)}},onExportStandaloneHtml:()=>void Bn(),openFolderPicker:ar,showToast:U})},[m,Vn,Wn,Hn,g,Kn,qn,ht,te,gn,en,_n,f,si]);return(0,$.jsxs)(`div`,{className:`relative flex h-dvh w-full overflow-hidden bg-[#09090b] text-zinc-100`,';
+    'ci=si?pt:null;(0,L.useEffect)(()=>{window.__KURODECK_VIDEO_BRIDGE__=Object.assign(window.__KURODECK_VIDEO_BRIDGE__||{},{getFFmpeg:sS,workerFs:X9.WORKERFS,getFile:m9});window.__NEXUS_AUDIO_PLAYER_CONTROLS__={togglePlayPause:Pr,pauseAudio:()=>yr({immediate:!0}),prevTrack:wr,nextTrack:Cr,getPlaybackInfo:()=>({currentTrackId:z,isPlaying:ce,title:Ar,artist:jr}),seekDelta:d=>{let el=P.current;if(el)Fr(Math.max(0,Math.min((Number.isFinite(el.duration)?el.duration:ue||Nr||0)||999999,(el.currentTime||0)+d)))},adjustVolume:d=>Ir((ve.current||0)+d),toggleMute:()=>{if(ve.current>.01){window.__NX_PREV_VOL__=ve.current,Ir(0)}else Ir(window.__NX_PREV_VOL__||.95)},openSearch:()=>{let nh=window.__NEXUS_HUB__;nh&&nh.openSection&&nh.openSection(`history`)}};return()=>{delete window.__NEXUS_AUDIO_PLAYER_CONTROLS__}},[Pr,yr,wr,Cr,Fr,Ir,ue,Nr,z,ce,Ar,jr]);(0,L.useEffect)(()=>{let __nh=window.__NEXUS_HUB__;__nh&&__nh.syncAppState&&__nh.syncAppState({allEntries:m,audioEntries:Vn,videoEntries:Wn,pdfEntries:Hn,folders:g,trackMetaMap:Kn,videoMetaMap:qn,pdfStates:ht,playlists:te,gestureLockEnabled:gn,lockSensitiveFolders:en.lockSensitiveFolders,lockedFolderPaths:en.lockedFolderPaths,isSecurityUnlocked:_n,activeWorkspace:f,wallpaperActive:si,setWorkspace:p,playAudioTrack:(e,t)=>void xr(e,t),toggleSongFavorite:e=>void Dr(e),openPdf:zn,togglePdfStar:e=>{let t=Hn.find(t=>t.id===e);vt(n=>{let r=n[e],i={...r,id:e,starred:!(r!=null&&r.starred),lastOpenedAt:(r==null?void 0:r.lastOpenedAt)||0,addedAt:(r==null?void 0:r.addedAt)||(t==null?void 0:t.lastModified)||Date.now(),currentPage:(r==null?void 0:r.currentPage)||1,totalPages:(r==null?void 0:r.totalPages)||0,zoom:(r==null?void 0:r.zoom)||1};return Y5(i),{...n,[e]:i}})},createPlaylist:e=>{let t={id:`pl:${Date.now()}`,name:e,trackIds:[],createdAt:Date.now()};I5(t),N(e=>[...e,t])},createPlaylistWithTracks:(e,t)=>{let n={id:`pl:${Date.now()}`,name:e,trackIds:Array.from(new Set(t)),createdAt:Date.now()};I5(n),N(e=>[...e,n]),U(`Created "${e}" with ${n.trackIds.length} track(s)`)},addTrackToPlaylist:(e,t)=>{N(n=>n.map(n=>{if(n.id!==e||n.trackIds.includes(t))return n;let r={...n,trackIds:[...n.trackIds,t]};return I5(r),r}))},removeTrackFromPlaylist:(e,t)=>{N(n=>n.map(n=>{if(n.id!==e)return n;let r={...n,trackIds:n.trackIds.filter(e=>e!==t)};return I5(r),r}))},deletePlaylist:e=>{L5(e),N(t=>t.filter(t=>t.id!==e))},clearRecentlyPlayed:()=>{let e=[];j(t=>{let n={...t};for(let[r,i]of Object.entries(t))if(i.lastPlayedAt>0){let t={...i,lastPlayedAt:0};n[r]=t,e.push(t)}return n});for(let t of e)N5(t);U(`Cleared playback history`)},openGestureSecurity:K,requestUnlockFolder:(e,t,n)=>G(e,t,n),toggleFolderSensitive:Rn,lockNow:W,openPermissions:()=>k(!0),uploadToFolder:qr,createFolder:Kr,getVideoFile:e=>m9(e),injectAndOpenEntry:e=>{if(!e)return;h(p=>p.some(x=>x.id===e.id)?p:[e,...p]);if(e.category===`pdf`){zn(e),p(`pdf`);return}if(e.category===`audio`){setTimeout(()=>{void xr(e.id,[e.id,...Vn.map(a=>a.id)]),p(`audio`)},60)}},onExportStandaloneHtml:()=>void Bn(),openFolderPicker:ar,showToast:U})},[m,Vn,Wn,Hn,g,Kn,qn,ht,te,gn,en,_n,f,si]);return(0,$.jsxs)(`div`,{className:`relative flex h-dvh w-full overflow-hidden bg-[#09090b] text-zinc-100`,';
   if (!html.includes(appSyncOrig)) throw new Error('Missing appSync hook point');
   html = html.replace(appSyncOrig, appSyncPatch);
 
@@ -356,7 +356,7 @@ async function main() {
   const topHeaderBtnsOrig =
     '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
   const topHeaderBtnsPatch =
-    '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{lt&&lt()},"aria-label":`Rescan phone songs, tags, folders and names`,title:`Rescan Songs, Tags & Folders`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0 ${C||w?`animate-spin`:``}`,children:[(0,$.jsx)(`path`,{d:`M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8`}),(0,$.jsx)(`path`,{d:`M21 3v5h-5`})]}),(0,$.jsx)(`span`,{className:`hidden sm:inline`,children:C||w?`Scanning`:`Rescan`})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
+    '(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsx)(`button`,{type:`button`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountHeaderClock&&window.__NEXUS_HUB__.mountHeaderClock(el)},onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openClockModal&&window.__NEXUS_HUB__.openClockModal()},"aria-label":`Open Clock and Music Alarms`,title:`Clock & Music Alarms`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-semibold text-zinc-100 transition-colors hover:bg-white/10`}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{lt&&lt()},"aria-label":`Rescan phone songs, tags, folders and names`,title:`Rescan Songs, Tags & Folders`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0 ${C||w?`animate-spin`:``}`,children:[(0,$.jsx)(`path`,{d:`M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8`}),(0,$.jsx)(`path`,{d:`M21 3v5h-5`})]}),(0,$.jsx)(`span`,{className:`hidden sm:inline`,children:C||w?`Scanning`:`Rescan`})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,';
   if (!html.includes(topHeaderBtnsOrig)) throw new Error('Missing topHeaderBtns hook point');
   html = html.replace(topHeaderBtnsOrig, topHeaderBtnsPatch);
 
@@ -1069,6 +1069,630 @@ async function main() {
     'onSubmit:async e=>{e.preventDefault();let __nm=ge.trim()||me.name,__dtChg=nxRenDt&&nxRenDt!==__nxFmtDateLocal(nxRenOrigMs),__dtMs=__dtChg?__nxParseDateLocal(nxRenDt):nxRenOrigMs;await m(me,__nm,__dtMs>0?__dtMs:void 0),he(null)},className:`w-full max-w-sm space-y-4 rounded-2xl border border-zinc-800 bg-[#141418] p-5`,children:[(0,$.jsx)(`h3`,{className:`font-display text-base font-semibold text-white`,children:`Rename & Date / Time`}),(0,$.jsxs)(`div`,{children:[(0,$.jsx)(`label`,{className:`mb-1 block text-xs font-medium text-zinc-400`,children:`File Name`}),(0,$.jsx)(`input`,{type:`text`,value:ge,onChange:e=>_e(e.target.value),autoFocus:!0,className:`min-h-[44px] w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 text-sm text-white focus:border-amber-300 focus:outline-none`})]}),(0,$.jsxs)(`div`,{children:[(0,$.jsxs)(`div`,{className:`mb-1 flex items-center justify-between gap-2`,children:[(0,$.jsx)(`label`,{className:`block text-xs font-medium text-zinc-400`,children:`File Date & Time`}),(0,$.jsxs)(`div`,{className:`flex items-center gap-1.5`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>nxSetRenDt(__nxFmtDateLocal(nxRenOrigMs||me.lastModified||Date.now())),className:`rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white`,children:`Original`}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>nxSetRenDt(__nxFmtDateLocal(Date.now())),className:`rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white`,children:`Now`})]})]}),(0,$.jsx)(`input`,{type:`datetime-local`,step:1,value:nxRenDt,onChange:e=>nxSetRenDt(e.target.value),className:`min-h-[44px] w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 font-mono text-xs text-white [color-scheme:dark] focus:border-amber-300 focus:outline-none`})]}),(0,$.jsxs)(`div`,{className:`flex justify-end gap-2`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>he(null),className:`min-h-[44px] rounded-xl px-4 text-sm text-zinc-400 hover:text-white`,children:`Cancel`}),(0,$.jsx)(`button`,{type:`submit`,className:`min-h-[44px] rounded-xl bg-amber-300 px-5 text-sm font-semibold text-zinc-950`,children:`Save`})]})';
   if (!html.includes(edRenameModalOrig)) throw new Error('Missing eD Rename modal hook');
   html = html.replace(edRenameModalOrig, edRenameModalPatch);
+
+  // 53. Add "Add to Clock" menu items in Song 3-dot menu (DE) and NowPlaying 3-dot menu
+  const songAddClockOrig =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{Un([Ln.id]),Rn(null)},className:`flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-sm text-zinc-100 hover:bg-zinc-800`,children:[(0,$.jsx)(Et,{className:`h-4 w-4 text-zinc-400`}),(0,$.jsx)(`span`,{children:`Add to playlist`})]}),';
+  const songAddClockPatch =
+    songAddClockOrig +
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.addSongsToClock&&window.__NEXUS_HUB__.addSongsToClock([Ln.id]),Rn(null)},className:`flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-sm text-zinc-100 hover:bg-zinc-800`,children:[(0,$.jsx)(ke,{className:`h-4 w-4 text-amber-300`}),(0,$.jsx)(`span`,{children:`Add to Clock`})]}),';
+  if (!html.includes(songAddClockOrig)) throw new Error('Missing song Add to Clock menu hook');
+  html = html.replace(songAddClockOrig, songAddClockPatch);
+
+  const npAddClockOrig =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{tr(!1),yr(!0)},className:`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-xs font-medium text-zinc-100 hover:bg-zinc-800`,children:[(0,$.jsx)(Yt,{className:`h-4 w-4 text-zinc-400`}),(0,$.jsx)(`span`,{children:`Sleep Timer`})]}),';
+  const npAddClockPatch =
+    npAddClockOrig +
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{tr(!1),aa&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.addSongsToClock&&window.__NEXUS_HUB__.addSongsToClock([aa.id]),window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openClockModal&&window.__NEXUS_HUB__.openClockModal()},className:`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-xs font-medium text-zinc-100 hover:bg-zinc-800`,children:[(0,$.jsx)(ke,{className:`h-4 w-4 text-amber-300`}),(0,$.jsx)(`span`,{children:`Clock & Alarms`})]}),';
+  if (!html.includes(npAddClockOrig)) throw new Error('Missing NowPlaying Add to Clock menu hook');
+  html = html.replace(npAddClockOrig, npAddClockPatch);
+
+  // 54. Apply NEXUS #1 Cyber-HUD Aesthetic (Orbitron branding, PCB header traces, dual-ring SVG reticles, multi-color layered SVG tabs, armored octagonal neon art frames, golden active scanner row, multi-color SVG mini dock, and sculpted V-bevel bottom console)
+  html = html.split('<meta name="theme-color" content="#09090b" />').join('<meta name="theme-color" content="#050a0f" />');
+  html = html
+    .split('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap')
+    .join('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@700;800;900&family=Outfit:wght@500;600;700&display=swap');
+
+  const cyberOwOrig =
+    'Ow={bg:`#16161b`,bgSecondary:`#0d0d11`,miniBg:`#23232b`,isLight:!1,text:`#ffffff`,mutedText:`rgba(255, 255, 255, 0.72)`,subtleBorder:`rgba(255, 255, 255, 0.14)`,trackBg:`rgba(255, 255, 255, 0.2)`,trackFill:`#ffffff`,pillBg:`rgba(255, 255, 255, 0.12)`},kw={...Ow,headerBg:`#121216`,navBg:`rgba(9, 9, 11, 0.95)`,accent:`#f97316`,accentLight:`#fb923c`,accentGradientFrom:`#f97316`,accentGradientTo:`#f59e0b`,accentContrastText:`#09090b`,accentSoftBg:`rgba(245, 158, 11, 0.15)`,accentRowBg:`rgba(245, 158, 11, 0.16)`,accentBorder:`rgba(245, 158, 11, 0.42)`}';
+  const cyberOwPatch =
+    'Ow={bg:`#060f17`,bgSecondary:`#04090f`,miniBg:`rgba(6, 17, 27, 0.96)`,isLight:!1,text:`#f8fafc`,mutedText:`rgba(148, 163, 184, 0.92)`,subtleBorder:`rgba(34, 211, 238, 0.36)`,trackBg:`rgba(34, 211, 238, 0.22)`,trackFill:`#ffe600`,pillBg:`rgba(34, 211, 238, 0.12)`},kw={...Ow,headerBg:`rgba(6, 16, 26, 0.96)`,navBg:`rgba(4, 11, 18, 0.98)`,accent:`#ffe600`,accentLight:`#fde047`,accentGradientFrom:`#fff59d`,accentGradientTo:`#eab308`,accentContrastText:`#09090b`,accentSoftBg:`rgba(250, 204, 21, 0.16)`,accentRowBg:`rgba(250, 204, 21, 0.16)`,accentBorder:`rgba(250, 204, 21, 0.72)`}';
+  if (!html.includes(cyberOwOrig)) throw new Error('Missing Cyber HUD Ow/kw palette hook');
+  html = html.replace(cyberOwOrig, cyberOwPatch);
+
+  // App outer shell + Sidebar branding
+  const hudShellOrig = 'className:`relative flex h-dvh w-full overflow-hidden bg-[#09090b] text-zinc-100`';
+  if (!html.includes(hudShellOrig)) throw new Error('Missing HUD outer shell hook');
+  html = html.replace(hudShellOrig, 'className:`nexus-hud-shell relative flex h-dvh w-full overflow-hidden bg-[#050a0f] text-zinc-100`');
+
+  const hudSidebarOrig = 'className:`relative z-20 flex w-60 shrink-0 flex-col justify-between border-r border-zinc-800/70 p-4 transition-colors duration-300 ${ci?``:si?`bg-black/65`:`bg-[#09090b]`}`';
+  if (!html.includes(hudSidebarOrig)) throw new Error('Missing HUD sidebar hook');
+  html = html.replace(hudSidebarOrig, 'className:`nexus-hud-sidebar relative z-20 flex w-60 shrink-0 flex-col justify-between border-r border-cyan-400/25 p-4 transition-colors duration-300 ${ci?``:si?`bg-black/65`:`bg-[#060d15]`}`');
+
+  // Custom Cyberpunk NEXUS #1 Vector Wordmark (transparent, multi-layer cyan/magenta/yellow neon bevel + glitch slices + splatters)
+  const hudWordmarkSvg = (uid, cls) => {
+    const gPaths = [
+      'M 28 21 L 41 21 L 51 54 L 60 25 L 79 14 L 58 75 L 47 75 L 36 42 L 26 73 L 11 85 Z',
+      'M 76 26 H 117 L 114 35 H 85 L 82 44 H 107 L 104 53 H 79 L 76 62 H 106 L 102 71 H 63 Z',
+      'M 122 26 H 137 L 145 40 L 187 12 L 166 32 L 152 48 L 165 71 H 150 L 142 57 L 107 85 L 124 62 L 134 47 Z',
+      'M 183 26 H 196 L 187 59 H 204 L 213 26 H 225 L 213 66 L 205 71 H 175 L 171 65 Z',
+      'M 231 26 H 267 L 263 35 H 238 L 236 43 H 258 L 262 48 L 256 66 L 248 71 H 214 L 218 62 H 245 L 247 53 H 224 L 220 48 L 225 30 Z',
+      'M 282 26 H 289 L 279 71 H 272 Z',
+      'M 295 26 H 302 L 292 71 H 285 Z',
+      'M 269 39 H 304 L 302 46 H 267 Z',
+      'M 266 52 H 301 L 299 59 H 264 Z',
+      'M 322 15 H 336 L 320 74 L 303 81 L 316 30 L 304 38 L 306 27 Z',
+    ];
+    const renderGlyphGroup = (attrs) =>
+      `(0,$.jsxs)(\`g\`,{${attrs},children:[${gPaths.map((d) => `(0,$.jsx)(\`path\`,{d:\`${d}\`})`).join(',')}]})`;
+    return (
+      `(0,$.jsxs)(\`svg\`,{role:\`img\`,"aria-label":\`NEXUS #1\`,viewBox:\`0 0 348 100\`,className:\`${cls}\`,fill:\`none\`,children:[` +
+        `(0,$.jsxs)(\`defs\`,{children:[` +
+          `(0,$.jsxs)(\`linearGradient\`,{id:\`nxLgFill-${uid}\`,x1:\`0%\`,y1:\`0%\`,x2:\`0%\`,y2:\`100%\`,children:[` +
+            `(0,$.jsx)(\`stop\`,{offset:\`0%\`,stopColor:\`#fff9a6\`}),` +
+            `(0,$.jsx)(\`stop\`,{offset:\`34%\`,stopColor:\`#ffe600\`}),` +
+            `(0,$.jsx)(\`stop\`,{offset:\`74%\`,stopColor:\`#ffd000\`}),` +
+            `(0,$.jsx)(\`stop\`,{offset:\`100%\`,stopColor:\`#f59e0b\`})` +
+          `]}),` +
+          `(0,$.jsxs)(\`radialGradient\`,{id:\`nxLgYellowMist-${uid}\`,cx:\`50%\`,cy:\`50%\`,r:\`50%\`,children:[` +
+            `(0,$.jsx)(\`stop\`,{offset:\`0%\`,stopColor:\`#ffe600\`,stopOpacity:0.65}),` +
+            `(0,$.jsx)(\`stop\`,{offset:\`100%\`,stopColor:\`#ffe600\`,stopOpacity:0})` +
+          `]}),` +
+          `(0,$.jsxs)(\`radialGradient\`,{id:\`nxLgPinkMist-${uid}\`,cx:\`50%\`,cy:\`50%\`,r:\`50%\`,children:[` +
+            `(0,$.jsx)(\`stop\`,{offset:\`0%\`,stopColor:\`#ff2a85\`,stopOpacity:0.75}),` +
+            `(0,$.jsx)(\`stop\`,{offset:\`100%\`,stopColor:\`#ff2a85\`,stopOpacity:0})` +
+          `]}),` +
+          `(0,$.jsxs)(\`radialGradient\`,{id:\`nxLgCyanMist-${uid}\`,cx:\`50%\`,cy:\`50%\`,r:\`50%\`,children:[` +
+            `(0,$.jsx)(\`stop\`,{offset:\`0%\`,stopColor:\`#22d3ee\`,stopOpacity:0.68}),` +
+            `(0,$.jsx)(\`stop\`,{offset:\`100%\`,stopColor:\`#22d3ee\`,stopOpacity:0})` +
+          `]})` +
+        `]}),` +
+        // Ambient mist, paint splatters & drips + caution hash bars
+        `(0,$.jsxs)(\`g\`,{children:[` +
+          `(0,$.jsx)(\`circle\`,{cx:\`32\`,cy:\`22\`,r:\`23\`,fill:\`url(#nxLgYellowMist-${uid})\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`254\`,cy:\`24\`,r:\`23\`,fill:\`url(#nxLgPinkMist-${uid})\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`236\`,cy:\`72\`,r:\`18\`,fill:\`url(#nxLgYellowMist-${uid})\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`322\`,cy:\`77\`,r:\`19\`,fill:\`url(#nxLgCyanMist-${uid})\`}),` +
+          `(0,$.jsx)(\`path\`,{d:\`M177 77 L182 71 M185 77 L190 71 M193 77 L198 71 M201 77 L206 71 M209 77 L214 71 M217 77 L222 71\`,stroke:\`#ffe600\`,strokeWidth:2.6,strokeLinecap:\`square\`}),` +
+          `(0,$.jsx)(\`path\`,{d:\`M19 77 V91 M24 76 V87 M27 76 V82\`,stroke:\`#ff2a85\`,strokeWidth:2.2,strokeLinecap:\`round\`}),` +
+          `(0,$.jsx)(\`path\`,{d:\`M233 72 V93 M239 72 V89 M245 71 V85\`,stroke:\`#ffe600\`,strokeWidth:2.1,strokeLinecap:\`round\`}),` +
+          `(0,$.jsx)(\`path\`,{d:\`M319 77 V95 M325 76 V89\`,stroke:\`#22d3ee\`,strokeWidth:2.1,strokeLinecap:\`round\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`14\`,cy:\`16\`,r:\`1.5\`,fill:\`#ffe600\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`21\`,cy:\`9\`,r:\`1.8\`,fill:\`#ffe600\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`268\`,cy:\`12\`,r:\`1.8\`,fill:\`#ff2a85\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`276\`,cy:\`19\`,r:\`1.3\`,fill:\`#ff2a85\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`20\`,cy:\`94\`,r:\`1.4\`,fill:\`#ff2a85\`}),` +
+          `(0,$.jsx)(\`circle\`,{cx:\`233\`,cy:\`96\`,r:\`1.4\`,fill:\`#ffe600\`})` +
+        `]}),` +
+        // 1) Cyan left-down neon edge offset
+        renderGlyphGroup('transform:`translate(-2.4 2.2)`,fill:`#00f0ff`,stroke:`#00f0ff`,strokeWidth:7.5,strokeLinejoin:`miter`,strokeMiterlimit:3') + `,` +
+        // 2) Hot magenta right-up neon edge offset
+        renderGlyphGroup('transform:`translate(2.4 -1.2)`,fill:`#ff2a85`,stroke:`#ff2a85`,strokeWidth:6.5,strokeLinejoin:`miter`,strokeMiterlimit:3') + `,` +
+        // 3) Deep obsidian razor separation outline
+        renderGlyphGroup('fill:`#061018`,stroke:`#061018`,strokeWidth:2.8,strokeLinejoin:`miter`,strokeMiterlimit:3') + `,` +
+        // 4) Vivid electric yellow gradient body
+        renderGlyphGroup(`fill:\`url(#nxLgFill-${uid})\`,stroke:\`#fff9a6\`,strokeWidth:1.05,strokeLinejoin:\`miter\`,strokeMiterlimit:3`) + `,` +
+        // 5) Mechanical panel seam cuts + horizontal cyan/magenta cyber glitch slices
+        `(0,$.jsx)(\`path\`,{d:\`M24 38 L36 42 M54 41 L68 36 M47 64 L58 60 M76 31 H96 M73 48 H90 M129 36 L141 34 M152 34 L166 24 M143 57 L157 60 M178 44 L188 46 M184 64 H204 M209 42 L220 44 M232 30 H253 M229 47 H250 M223 65 H244 M317 44 L327 42 M310 64 L321 62\`,stroke:\`#854d0e\`,strokeWidth:1.15,opacity:0.74}),` +
+        `(0,$.jsxs)(\`g\`,{children:[` +
+          `(0,$.jsx)(\`rect\`,{x:\`50\`,y:\`48.5\`,width:\`28\`,height:\`2.2\`,fill:\`#00f0ff\`,opacity:0.9}),` +
+          `(0,$.jsx)(\`rect\`,{x:\`101\`,y:\`37.5\`,width:\`29\`,height:\`2\`,fill:\`#00f0ff\`,opacity:0.9}),` +
+          `(0,$.jsx)(\`rect\`,{x:\`196\`,y:\`28.5\`,width:\`37\`,height:\`2.2\`,fill:\`#00f0ff\`,opacity:0.9}),` +
+          `(0,$.jsx)(\`rect\`,{x:\`255\`,y:\`46.5\`,width:\`24\`,height:\`2\`,fill:\`#00f0ff\`,opacity:0.9}),` +
+          `(0,$.jsx)(\`rect\`,{x:\`12\`,y:\`55.5\`,width:\`25\`,height:\`2\`,fill:\`#ff2a85\`,opacity:0.9}),` +
+          `(0,$.jsx)(\`rect\`,{x:\`129\`,y:\`53.5\`,width:\`29\`,height:\`2.1\`,fill:\`#ff2a85\`,opacity:0.9}),` +
+          `(0,$.jsx)(\`rect\`,{x:\`221\`,y:\`58.5\`,width:\`25\`,height:\`2\`,fill:\`#ff2a85\`,opacity:0.9}),` +
+          `(0,$.jsx)(\`rect\`,{x:\`296\`,y:\`33.5\`,width:\`26\`,height:\`2\`,fill:\`#ff2a85\`,opacity:0.9})` +
+        `]}),` +
+        // 6) Crisp micro HUD corner accent brackets
+        `(0,$.jsx)(\`path\`,{d:\`M4 24 V6 H24\`,stroke:\`#22d3ee\`,strokeWidth:1.6,opacity:0.85}),` +
+        `(0,$.jsx)(\`path\`,{d:\`M316 94 H342 V75\`,stroke:\`#ffe600\`,strokeWidth:1.6,opacity:0.85})` +
+      `]})`
+    );
+  };
+
+  const hudDeskLogoOrig = '(0,$.jsx)(`span`,{className:`font-display text-xl font-bold tracking-tight text-white`,children:`NEXUS #1`})';
+  if (!html.includes(hudDeskLogoOrig)) throw new Error('Missing HUD desktop logo hook');
+  html = html.replace(
+    hudDeskLogoOrig,
+    '(0,$.jsx)(`span`,{className:`nexus-hud-logo-desk inline-flex shrink-0 items-center`,"data-nexus-letter-keep":`true`,children:' +
+      hudWordmarkSvg('desk', 'nexus-hud-logo-svg-desk') +
+      '})',
+  );
+
+  // DE container & Header PCB Backdrop + Logo Cyan Brackets
+  const hudDeOrig = 'className:`relative flex h-full flex-col ${v?`bg-transparent [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]`:`bg-[#0b0b0e]`}`';
+  if (!html.includes(hudDeOrig)) throw new Error('Missing HUD DE canvas hook');
+  html = html.replace(hudDeOrig, 'className:`nexus-hud-de relative flex h-full flex-col ${v?`bg-transparent [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]`:`nexus-hud-canvas bg-[#050a0f]`}`');
+
+  const hudPcbSvg =
+    '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 420 112`,preserveAspectRatio:`xMidYMid slice`,className:`nexus-hud-pcb-svg`,fill:`none`,children:[(0,$.jsx)(`path`,{d:`M0 16 H46 L62 32 H152 M18 32 H42 L56 46 H112 M420 14 H338 L314 38 H222 M420 40 H366 L346 60 H276 M280 8 H312 L324 20 H396`,stroke:`#22d3ee`,strokeWidth:0.9}),(0,$.jsx)(`path`,{d:`M165 18 H208 L220 30 H248`,stroke:`#fde047`,strokeWidth:0.8,opacity:0.45}),(0,$.jsx)(`circle`,{cx:`152`,cy:`32`,r:`2`,fill:`#22d3ee`}),(0,$.jsx)(`circle`,{cx:`112`,cy:`46`,r:`1.8`,fill:`#22d3ee`}),(0,$.jsx)(`circle`,{cx:`222`,cy:`38`,r:`2`,fill:`#22d3ee`}),(0,$.jsx)(`circle`,{cx:`276`,cy:`60`,r:`1.8`,fill:`#22d3ee`}),(0,$.jsx)(`circle`,{cx:`248`,cy:`30`,r:`1.8`,fill:`#fde047`,opacity:0.7})]}),';
+
+  const hudHdrOpenOrig =
+    'className:`relative z-30 shrink-0 transition-colors duration-500 ${v?``:`border-b border-zinc-800/70 bg-[#121216]`}`,style:v?{background:`linear-gradient(180deg, ${X.headerBg} 0%, rgba(0, 0, 0, 0.14) 100%)`}:void 0,children:[';
+  const hudHdrOpenPatch =
+    'className:`nexus-hud-header relative z-30 shrink-0 overflow-hidden transition-colors duration-500`,style:v?{background:`linear-gradient(180deg, ${X.headerBg} 0%, rgba(0, 0, 0, 0.22) 100%)`}:void 0,children:[' +
+    hudPcbSvg;
+  if (!html.includes(hudHdrOpenOrig)) throw new Error('Missing HUD header open hook');
+  html = html.replace(hudHdrOpenOrig, hudHdrOpenPatch);
+
+  const hudMobLogoOrig =
+    '(0,$.jsx)(`h1`,{className:`truncate font-display text-xl font-bold tracking-tight text-white`,children:`NEXUS #1`})';
+  const hudMobLogoPatch =
+    '(0,$.jsx)(`h1`,{className:`nexus-hud-logo-wrap relative m-0 inline-flex shrink-0 items-center whitespace-nowrap leading-none`,"data-nexus-letter-keep":`true`,children:' +
+    hudWordmarkSvg('mob', 'nexus-hud-logo-wordmark') +
+    '})';
+  if (!html.includes(hudMobLogoOrig)) throw new Error('Missing HUD mobile logo hook');
+  html = html.replace(hudMobLogoOrig, hudMobLogoPatch);
+
+  // Dual-Ring Cyan SVG Reticle for Top-Right Header Buttons (pure CSS sizing)
+  const reticleSvgExpr =
+    '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 46 46`,className:`nexus-hud-reticle-svg`,fill:`none`,children:[(0,$.jsx)(`circle`,{cx:`23`,cy:`23`,r:`21`,stroke:`#22d3ee`,strokeWidth:1.1,strokeDasharray:`15 6 7 6`,opacity:0.68}),(0,$.jsx)(`circle`,{cx:`23`,cy:`23`,r:`17.5`,stroke:`#22d3ee`,strokeWidth:1.45,strokeDasharray:`24 5 18 5`}),(0,$.jsx)(`path`,{d:`M6 6 L10.5 10.5 M40 6 L35.5 10.5 M6 40 L10.5 35.5 M40 40 L35.5 35.5`,stroke:`#22d3ee`,strokeWidth:1.4,strokeLinecap:`round`}),(0,$.jsx)(`path`,{d:`M23 1 V4 M23 42 V45`,stroke:`#fde047`,strokeWidth:1.4,strokeLinecap:`round`,opacity:0.85})]})';
+
+  const hudClockBtnOrig =
+    'className:`flex shrink-0 items-center gap-1`,children:[(0,$.jsx)(`button`,{type:`button`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountHeaderClock&&window.__NEXUS_HUB__.mountHeaderClock(el)},onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openClockModal&&window.__NEXUS_HUB__.openClockModal()},"aria-label":`Open Clock and Music Alarms`,title:`Clock & Music Alarms`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-semibold text-zinc-100 transition-colors hover:bg-white/10`';
+  const hudClockBtnPatch =
+    'className:`flex shrink-0 items-center gap-1.5`,children:[(0,$.jsx)(`button`,{type:`button`,ref:el=>{el&&window.__NEXUS_HUB__&&window.__NEXUS_HUB__.mountHeaderClock&&window.__NEXUS_HUB__.mountHeaderClock(el)},onClick:()=>{window.__NEXUS_HUB__&&window.__NEXUS_HUB__.openClockModal&&window.__NEXUS_HUB__.openClockModal()},"aria-label":`Open Clock and Music Alarms`,title:`Clock & Music Alarms`,className:`nexus-hud-reticle-pill flex items-center rounded-full font-semibold text-cyan-200 transition-colors`';
+  if (!html.includes(hudClockBtnOrig)) throw new Error('Missing HUD Clock button hook');
+  html = html.replace(hudClockBtnOrig, hudClockBtnPatch);
+
+  const hudRescanBtnOrig =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{lt&&lt()},"aria-label":`Rescan phone songs, tags, folders and names`,title:`Rescan Songs, Tags & Folders`,className:`flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/10`,children:[(0,$.jsxs)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`h-3.5 w-3.5 shrink-0 ${C||w?`animate-spin`:``}`,children:[(0,$.jsx)(`path`,{d:`M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8`}),(0,$.jsx)(`path`,{d:`M21 3v5h-5`})]}),(0,$.jsx)(`span`,{className:`hidden sm:inline`,children:C||w?`Scanning`:`Rescan`})]})';
+  const hudRescanBtnPatch =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{lt&&lt()},"aria-label":`Rescan phone songs, tags, folders and names`,title:`Rescan Songs, Tags & Folders`,className:`nexus-hud-reticle nexus-hud-reticle-rescan relative flex items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-colors`,style:{color:`#fde047`},children:[' +
+    reticleSvgExpr.replace('nexus-hud-reticle-svg', 'nexus-hud-reticle-svg sm:hidden') +
+    ',(0,$.jsxs)(`svg`,{width:15,height:15,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2.2,strokeLinecap:`round`,strokeLinejoin:`round`,className:`relative z-10 h-4 w-4 shrink-0 ${C||w?`animate-spin`:``}`,children:[(0,$.jsx)(`path`,{d:`M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8`}),(0,$.jsx)(`path`,{d:`M21 3v5h-5`})]}),(0,$.jsx)(`span`,{className:`nexus-hud-rescan-label relative z-10 hidden sm:inline`,children:C||w?`Scanning`:`Rescan`})]})';
+  if (!html.includes(hudRescanBtnOrig)) throw new Error('Missing HUD Rescan button hook');
+  html = html.replace(hudRescanBtnOrig, hudRescanBtnPatch);
+
+  const hudSearchBtnOrig =
+    '(0,$.jsx)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,title:`Search`,className:`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${an===`search`?``:`text-zinc-200 hover:bg-white/10 hover:text-white`}`,style:an===`search`?{backgroundColor:X.accentSoftBg,color:X.accentLight}:void 0,children:(0,$.jsx)(Ft,{className:`h-5 w-5`})})';
+  const hudSearchBtnPatch =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{ja(),on(e=>e===`search`?`songs`:`search`)},"aria-label":`Search tracks`,title:`Search`,className:`nexus-hud-reticle relative flex items-center justify-center rounded-full transition-colors ${an===`search`?`nexus-hud-reticle-active`:`text-cyan-200`}`,style:an===`search`?{backgroundColor:X.accentSoftBg,color:X.accentLight}:void 0,children:[' +
+    reticleSvgExpr +
+    ',(0,$.jsx)(Ft,{className:`relative z-10 h-4 w-4`})]})';
+  if (!html.includes(hudSearchBtnOrig)) throw new Error('Missing HUD Search button hook');
+  html = html.replace(hudSearchBtnOrig, hudSearchBtnPatch);
+
+  const hudSettingsBtnOrig =
+    'className:`relative flex h-10 w-10 items-center justify-center rounded-full text-zinc-200 transition-colors hover:bg-white/10 hover:text-white`,children:[(0,$.jsx)(It,{className:`h-5 w-5 ${C?`animate-spin`:``}`}),';
+  const hudSettingsBtnPatch =
+    'className:`nexus-hud-reticle relative flex items-center justify-center rounded-full text-cyan-200 transition-colors`,children:[' +
+    reticleSvgExpr +
+    ',(0,$.jsx)(It,{className:`relative z-10 h-4 w-4 ${C?`animate-spin`:``}`}),';
+  if (!html.includes(hudSettingsBtnOrig)) throw new Error('Missing HUD Settings button hook');
+  html = html.replace(hudSettingsBtnOrig, hudSettingsBtnPatch);
+
+  // Category Tabs Bar -> Unclipped Multi-Color Two-Layer SVG Cyber Brackets (all sizing via explicit CSS)
+  const hudTabsBarOrig =
+    'className:`no-scrollbar relative flex items-center gap-1 overflow-x-auto pb-2.5 ${rn?`mx-auto w-full max-w-7xl px-6`:`px-3`}`';
+  const hudTabsBarPatch =
+    'className:`no-scrollbar relative flex items-center gap-2 overflow-x-auto pt-1 pb-2.5 ${rn?`mx-auto w-full max-w-7xl px-6`:`px-3`}`';
+  if (!html.includes(hudTabsBarOrig)) throw new Error('Missing HUD tabs bar hook');
+  html = html.replace(hudTabsBarOrig, hudTabsBarPatch);
+
+  const hudTabsSliderOrig =
+    'className:`pointer-events-none absolute top-0 bottom-2.5 rounded-full shadow-sm`,style:{left:hi.left,width:hi.width,opacity:+(hi.width>0&&an!==`search`),backgroundImage:Fa,transition:`left 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1)`}';
+  const hudTabsSliderPatch =
+    'className:`hidden`,style:{left:hi.left,width:hi.width,opacity:0}';
+  if (!html.includes(hudTabsSliderOrig)) throw new Error('Missing HUD tabs slider hook');
+  html = html.replace(hudTabsSliderOrig, hudTabsSliderPatch);
+
+  const hudTabBtnFullOrig =
+    'className:`relative z-10 flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors ${t?`font-semibold`:`font-medium text-zinc-200 hover:text-white`}`,style:t?{color:X.accentContrastText}:void 0,children:[e.icon,(0,$.jsx)(`span`,{children:e.label}),e.count!==void 0&&(0,$.jsx)(`span`,{className:`font-mono text-[11px] tabular-nums ${t?`opacity-80`:`text-zinc-400`}`,children:e.count})]';
+  const hudTabBtnFullPatch =
+    '"data-active":t?`true`:`false`,className:`nexus-hud-tab relative z-10 transition-transform active:scale-95`,children:[' +
+    '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 22 40`,className:`nexus-hud-tab-cap-l`,fill:`none`,children:[' +
+      '(0,$.jsx)(`path`,{d:`M22 1.5 H10 L1.5 10 V23`,stroke:t?`#22d3ee`:`#ff2a85`,strokeWidth:1.7}),' +
+      '(0,$.jsx)(`path`,{d:`M1.5 25 V31 L9 38.5 H22`,stroke:t?`#ff2a85`:`#22d3ee`,strokeWidth:1.7}),' +
+      '(0,$.jsx)(`path`,{d:`M7 36 L11 32 M12 36 L16 32`,stroke:`#ff2a85`,strokeWidth:1.5,opacity:t?0.95:0.78})' +
+    ']}),' +
+    '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 22 40`,className:`nexus-hud-tab-cap-r`,fill:`none`,children:[' +
+      '(0,$.jsx)(`path`,{d:`M0 1.5 H12 L20.5 10 V19`,stroke:t?`#ff2a85`:`#22d3ee`,strokeWidth:1.7}),' +
+      '(0,$.jsx)(`path`,{d:`M20.5 21 V30 L12 38.5 H0`,stroke:t?`#22d3ee`:`#ff2a85`,strokeWidth:1.7}),' +
+      '(0,$.jsx)(`path`,{d:`M6 4 L10 8 M11 4 L15 8`,stroke:`#ff2a85`,strokeWidth:1.5,opacity:t?0.95:0.78})' +
+    ']}),' +
+    '(0,$.jsx)(`span`,{"aria-hidden":`true`,className:`nexus-hud-tab-edge-t`,style:{background:t?`linear-gradient(90deg,#22d3ee,#ff2a85)`:`linear-gradient(90deg,#ff2a85,#22d3ee)`}}),' +
+    '(0,$.jsx)(`span`,{"aria-hidden":`true`,className:`nexus-hud-tab-edge-b`,style:{background:t?`linear-gradient(90deg,#ff2a85,#22d3ee)`:`linear-gradient(90deg,#22d3ee,#ff2a85)`}}),' +
+    '(0,$.jsxs)(`span`,{"data-active":t?`true`:`false`,className:`nexus-hud-tab-inner`,style:t?{color:X.accentContrastText}:void 0,children:[' +
+      'e.icon&&(0,$.jsx)(`span`,{className:t?`text-zinc-950`:`text-cyan-300`,children:e.icon}),' +
+      '(0,$.jsx)(`span`,{children:e.label}),' +
+      'e.count!==void 0&&(0,$.jsx)(`span`,{className:`nexus-hud-tab-count`,children:e.count}),' +
+      't&&(0,$.jsx)(`span`,{"aria-hidden":`true`,className:`nexus-hud-tab-chev`,children:`»`})' +
+    ']})' +
+    ']';
+  if (!html.includes(hudTabBtnFullOrig)) throw new Error('Missing HUD tab button full hook');
+  html = html.replace(hudTabBtnFullOrig, hudTabBtnFullPatch);
+
+  // Song / Audiobook Rows (EE) -> Armored Double-Layered Octagonal Neon Art Frames + Clean Active Scanner Row
+  const hudEeRowOrig =
+    'className:`lightweight-row flex min-h-[64px] items-center gap-2.5 px-3 py-2 transition-colors ${a?`select-none`:``} ${o||r?``:m?`hover:bg-white/10`:`hover:bg-zinc-900/60`}`,style:o?{backgroundColor:d}:r?{backgroundColor:f}:void 0,children:[';
+  const hudEeRowScannerSvg =
+    'r&&(0,$.jsxs)(`div`,{"aria-hidden":`true`,className:`nexus-hud-row-scan`,children:[' +
+      '(0,$.jsx)(`div`,{className:`nexus-hud-row-top`}),' +
+      '(0,$.jsx)(`div`,{className:`nexus-hud-row-bot`}),' +
+      '(0,$.jsx)(`svg`,{viewBox:`0 0 38 68`,className:`nexus-hud-row-lcap`,fill:`none`,children:(0,$.jsx)(`path`,{d:`M6 8 V60 M11 10 V58 M16 14 V54 M22 10 V58 M28 14 V54`,stroke:`#22d3ee`,strokeWidth:0.8,strokeDasharray:`2 3`})}),' +
+      '(0,$.jsxs)(`svg`,{viewBox:`0 0 98 68`,className:`nexus-hud-row-rcap`,fill:`none`,children:[(0,$.jsx)(`path`,{d:`M6 1 H44 L40 5 H10 Z`,fill:`#ffe600`}),(0,$.jsx)(`path`,{d:`M48 2 H88 L96 10 V56 L84 66 H42`,stroke:`#22d3ee`,strokeWidth:1.7}),(0,$.jsx)(`path`,{d:`M64 12 V56 M70 12 V56 M76 12 V56 M82 12 V56`,stroke:`#22d3ee`,strokeWidth:1,opacity:0.22}),(0,$.jsx)(`path`,{d:`M18 63 H40 L36 67 H14 Z`,fill:`#fde047`,opacity:0.85})]})' +
+    ']}),';
+  const hudEeRowPatch =
+    '"data-active":r?`true`:`false`,className:`nexus-hud-row lightweight-row relative flex items-center gap-3 px-3 py-2 transition-colors ${a?`select-none`:``} ${o||r?``:m?`hover:bg-white/10`:``}`,style:o?{backgroundColor:d}:r?{backgroundColor:f}:void 0,children:[' +
+    hudEeRowScannerSvg;
+  if (!html.includes(hudEeRowOrig)) throw new Error('Missing HUD EE row hook');
+  html = html.replace(hudEeRowOrig, hudEeRowPatch);
+
+  // Exact Screenshot_20261215-130440_d84bb04c.png Armored Octagonal Cover Bezel SVG (pure CSS positioned via nexus-hud-art-svg)
+  const hudArtBezelSvg = (activeExpr) =>
+    `(0,$.jsxs)(\`svg\`,{"aria-hidden":\`true\`,viewBox:\`0 0 60 60\`,className:\`nexus-hud-art-svg\`,fill:\`none\`,children:[` +
+      `(0,$.jsx)(\`path\`,{d:\`M15 6 H45 L54 15 V45 L45 54 H15 L6 45 V15 Z\`,stroke:${activeExpr}?\`#ffe600\`:\`#38f6ff\`,strokeWidth:1.3,opacity:0.95}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M2.5 27 V14.5 L14.5 2.5 H32\`,stroke:${activeExpr}?\`#fff59d\`:\`#7cfaff\`,strokeWidth:3.1,strokeLinecap:\`round\`,strokeLinejoin:\`round\`}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M32 2.5 L34.5 4.2 H45.5 L55.8 14.5 V22\`,stroke:${activeExpr}?\`#ffe600\`:\`#38f6ff\`,strokeWidth:1.75,strokeLinecap:\`round\`}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M57.5 33 V45.5 L45.5 57.5 H28\`,stroke:${activeExpr}?\`#fff59d\`:\`#7cfaff\`,strokeWidth:3.1,strokeLinecap:\`round\`,strokeLinejoin:\`round\`}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M28 57.5 L25.5 55.8 H14.5 L4.2 45.5 V38\`,stroke:${activeExpr}?\`#ffe600\`:\`#38f6ff\`,strokeWidth:1.75,strokeLinecap:\`round\`}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M57.5 23.5 V28.5\`,stroke:${activeExpr}?\`#ffe600\`:\`#38f6ff\`,strokeWidth:2,strokeLinecap:\`round\`})` +
+    `]})`;
+
+  const hudEeArtOrig =
+    '(0,$.jsxs)(`div`,{className:`relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-zinc-900/80 shadow-sm`,children:[!h&&t.coverUrl?(0,$.jsx)(`img`,{src:t.coverUrl,alt:t.title,loading:`lazy`,decoding:`async`,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsx)(_t,{className:`h-5 w-5 ${r?`opacity-30`:`text-zinc-500`}`,style:r?{color:s}:void 0}),r&&(0,$.jsxs)(`span`,{"aria-hidden":`true`,className:`absolute inset-0 flex items-end justify-center gap-[3px] bg-black/45 pb-2.5`,children:[(0,$.jsx)(`span`,{className:`w-[3px] rounded-full ${i?`h-4 eq-bar-1`:`h-2 opacity-80`}`,style:{backgroundColor:s}}),(0,$.jsx)(`span`,{className:`w-[3px] rounded-full ${i?`h-5 eq-bar-2`:`h-3.5 opacity-80`}`,style:{backgroundColor:c}}),(0,$.jsx)(`span`,{className:`w-[3px] rounded-full ${i?`h-3.5 eq-bar-3`:`h-1.5 opacity-80`}`,style:{backgroundColor:l}})]})]})';
+  const hudEeArtPatch =
+    '(0,$.jsxs)(`div`,{"data-active":r?`true`:`false`,className:`nexus-hud-art-box relative z-10 h-12 w-12 shrink-0`,children:[' +
+      '(0,$.jsxs)(`div`,{"data-active":r?`true`:`false`,className:`nexus-hud-art`,children:[!h&&t.coverUrl?(0,$.jsx)(`img`,{src:t.coverUrl,alt:t.title,loading:`lazy`,decoding:`async`,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsx)(_t,{className:`h-5 w-5 ${r?`opacity-20`:``}`,style:r?{color:s}:{color:`rgba(103,232,249,0.8)`}}),r&&(0,$.jsxs)(`span`,{"aria-hidden":`true`,className:`nexus-hud-eq-wrap`,children:[(0,$.jsx)(`span`,{className:`nexus-hud-eq-bar ${i?`nexus-hud-eq-1 eq-bar-1`:`nexus-hud-eq-1-idle`}`,style:{background:`linear-gradient(180deg,#fff9c4,#ffe600)`}}),(0,$.jsx)(`span`,{className:`nexus-hud-eq-bar ${i?`nexus-hud-eq-2 eq-bar-2`:`nexus-hud-eq-2-idle`}`,style:{background:`linear-gradient(180deg,#fff9c4,#ffe600)`}}),(0,$.jsx)(`span`,{className:`nexus-hud-eq-bar ${i?`nexus-hud-eq-3 eq-bar-3`:`nexus-hud-eq-3-idle`}`,style:{background:`linear-gradient(180deg,#fde047,#f59e0b)`}})]})]}),' +
+      hudArtBezelSvg('r') +
+    ']})';
+  if (!html.includes(hudEeArtOrig)) throw new Error('Missing HUD EE artwork hook');
+  html = html.replace(hudEeArtOrig, hudEeArtPatch);
+
+  // Also apply armored cyan octagonal frame to Queue song thumbnails
+  const hudQueueArtOrig =
+    '(0,$.jsx)(`div`,{className:`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900`,children:!ir&&t.coverUrl?(0,$.jsx)(`img`,{src:t.coverUrl,alt:t.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsx)(_t,{className:`h-4 w-4 text-zinc-500`})})';
+  const hudQueueArtPatch =
+    '(0,$.jsxs)(`div`,{className:`nexus-hud-art-box relative h-10 w-10 shrink-0`,children:[(0,$.jsx)(`div`,{className:`nexus-hud-art`,children:!ir&&t.coverUrl?(0,$.jsx)(`img`,{src:t.coverUrl,alt:t.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsx)(_t,{className:`h-4 w-4`,style:{color:`rgba(103,232,249,0.8)`}})}),' +
+    hudArtBezelSvg('!1') +
+    ']})';
+  if (html.includes(hudQueueArtOrig)) {
+    html = html.split(hudQueueArtOrig).join(hudQueueArtPatch);
+  }
+
+  const hudEeTitleOrig =
+    'className:`truncate text-[15px] font-semibold ${r||o?``:`text-white`}`,style:r||o?{color:s}:void 0';
+  const hudEeTitlePatch =
+    'className:`nexus-hud-row-title truncate text-[15px] font-semibold ${r||o?`text-white`:``}`,style:o&&!r?{color:s}:void 0';
+  if (!html.includes(hudEeTitleOrig)) throw new Error('Missing HUD EE title hook');
+  html = html.replace(hudEeTitleOrig, hudEeTitlePatch);
+
+  // Mobile Mini-Player Bar inside DE -> Multi-Color Chamfered SVG Frame + Gold/Cyan Concentric Octagonal Art Shield + Octagonal Gold Play Button
+  const hudMiniWrapOrig =
+    'className:`pointer-events-auto mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-2xl border px-3 py-2 shadow-2xl transition-colors duration-300`,style:{backgroundColor:Z.miniBg,borderColor:v?X.accentBorder:Z.subtleBorder,color:Z.text},children:[';
+  const hudMiniFrameChildren =
+    '(0,$.jsx)(`div`,{"aria-hidden":`true`,className:`nexus-hud-mini-bg`,style:v?{background:`rgba(6, 16, 26, 0.92)`}:void 0}),' +
+    '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 128 68`,className:`nexus-hud-mini-rcap`,fill:`none`,children:[' +
+      '(0,$.jsx)(`path`,{d:`M0 3 H68 L74 8 H108 L124 20 V50 L110 65 H0`,stroke:`#ffe600`,strokeWidth:1.8}),' +
+      '(0,$.jsx)(`path`,{d:`M86 1 H114 L127 14 V40`,stroke:`#22d3ee`,strokeWidth:1.6}),' +
+      '(0,$.jsx)(`path`,{d:`M127 44 V56 L114 67 H72`,stroke:`#ff2a85`,strokeWidth:1.7}),' +
+      '(0,$.jsx)(`path`,{d:`M44 65 L50 59 M51 65 L57 59 M58 65 L64 59 M65 65 L71 59 M66 3 L71 8 M73 3 L78 8`,stroke:`#ff2a85`,strokeWidth:1.7})' +
+    ']}),' +
+    '(0,$.jsx)(`span`,{"aria-hidden":`true`,className:`nexus-hud-mini-rail-t`}),' +
+    '(0,$.jsx)(`span`,{"aria-hidden":`true`,className:`nexus-hud-mini-rail-b`}),';
+  const hudMiniWrapPatch =
+    'className:`nexus-hud-mini pointer-events-auto relative mx-auto flex max-w-3xl items-center justify-between gap-2.5 px-3 py-2 transition-colors duration-300`,style:{color:Z.text},children:[' +
+    hudMiniFrameChildren;
+  if (!html.includes(hudMiniWrapOrig)) throw new Error('Missing HUD mobile mini-player hook');
+  html = html.replace(hudMiniWrapOrig, hudMiniWrapPatch);
+
+  const hudMiniArtShieldSvg = () =>
+    `(0,$.jsxs)(\`svg\`,{"aria-hidden":\`true\`,viewBox:\`0 0 60 60\`,className:\`nexus-hud-art-svg\`,fill:\`none\`,children:[` +
+      `(0,$.jsx)(\`path\`,{d:\`M15 6.5 H45 L53.5 15 V45 L45 53.5 H15 L6.5 45 V15 Z\`,stroke:\`#fde047\`,strokeWidth:1.4,opacity:0.95}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M30 2.5 H14 L2.5 14 V46 L14 57.5 H30\`,stroke:\`#ffe600\`,strokeWidth:3.1,strokeLinecap:\`round\`}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M22 2.5 H14 L2.5 14 V38\`,stroke:\`#fff59d\`,strokeWidth:3.4,strokeLinecap:\`round\`}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M0.8 20 V40\`,stroke:\`#ffe600\`,strokeWidth:1.6,strokeLinecap:\`round\`}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M31 2.8 H46 L57.2 14 V46 L46 57.2 H31\`,stroke:\`#38f6ff\`,strokeWidth:2.4,strokeLinecap:\`round\`}),` +
+      `(0,$.jsx)(\`path\`,{d:\`M42 4 L56 18 M56 42 L42 56\`,stroke:\`#8ef9ff\`,strokeWidth:2.8,strokeLinecap:\`round\`})` +
+    `]})`;
+
+  const hudMiniLeftBtnOrig =
+    'onClick:()=>{Xn(!0),qn(!0)},className:`flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none`,children:[(0,$.jsx)(`div`,{className:`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border`,style:{borderColor:Z.subtleBorder,backgroundColor:Z.bgSecondary},children:!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsx)(_t,{className:`h-5 w-5 opacity-70`})})';
+  const hudMiniLeftBtnPatch =
+    'onClick:()=>{Xn(!0),qn(!0)},className:`relative z-20 flex min-w-0 flex-1 items-center gap-3.5 text-left focus:outline-none`,children:[(0,$.jsxs)(`div`,{"data-active":`true`,className:`nexus-hud-art-box relative h-12 w-12 shrink-0`,children:[(0,$.jsx)(`div`,{className:`nexus-hud-art`,style:{backgroundColor:`#0a1520`,color:`#ffe600`},children:!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsx)(_t,{className:`h-5 w-5`})}),' +
+    hudMiniArtShieldSvg() +
+    ']})';
+  if (!html.includes(hudMiniLeftBtnOrig)) throw new Error('Missing HUD mini artwork hook');
+  html = html.replace(hudMiniLeftBtnOrig, hudMiniLeftBtnPatch);
+
+  // Desktop Mini-Player Artwork Shield
+  const hudDeskMiniArtOrig =
+    '(0,$.jsx)(`div`,{className:`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border`,style:{borderColor:Z.subtleBorder,backgroundColor:Z.bgSecondary},children:!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsx)(_t,{className:`h-5 w-5 opacity-70`})})';
+  const hudDeskMiniArtPatch =
+    '(0,$.jsxs)(`div`,{"data-active":`true`,className:`nexus-hud-art-box relative h-12 w-12 shrink-0`,children:[(0,$.jsx)(`div`,{className:`nexus-hud-art`,style:{backgroundColor:`#0a1520`,color:`#ffe600`},children:!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsx)(_t,{className:`h-5 w-5`})}),' +
+    hudMiniArtShieldSvg() +
+    ']})';
+  if (html.includes(hudDeskMiniArtOrig)) {
+    html = html.replace(hudDeskMiniArtOrig, hudDeskMiniArtPatch);
+  }
+
+  // Replace BOTH desktop & mobile mini-player metadata stacks so album/kicker + title + artist match the HUD
+  const hudMiniMetaOrig =
+    '(0,$.jsxs)(`div`,{className:`min-w-0 flex-1`,children:[(0,$.jsx)(`p`,{className:`truncate text-sm font-semibold`,style:{color:Z.text},children:oa.title}),(0,$.jsx)(`p`,{className:`truncate text-xs`,style:{color:Z.mutedText},children:oa.artist})]})';
+  const hudMiniMetaPatch =
+    '(0,$.jsxs)(`div`,{className:`min-w-0 flex-1`,children:[oa.album&&(0,$.jsx)(`p`,{className:`nexus-hud-mini-album truncate font-mono`,children:oa.album}),(0,$.jsx)(`p`,{className:`nexus-hud-mini-title truncate`,style:{color:Z.text},children:oa.title}),(0,$.jsx)(`p`,{className:`nexus-hud-mini-artist truncate`,style:{color:Z.mutedText},children:oa.artist})]})';
+  if (!html.includes(hudMiniMetaOrig)) throw new Error('Missing HUD mini metadata hook');
+  html = html.split(hudMiniMetaOrig).join(hudMiniMetaPatch);
+
+  const hudMiniCtrlOrig =
+    'className:`flex shrink-0 items-center gap-2`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:V,"aria-label":`Repeat: ${h}`,className:`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:h===`off`?Z.mutedText:X.accentLight}';
+  const hudMiniCtrlPatch =
+    'className:`relative z-20 flex shrink-0 items-center gap-1.5`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:V,"aria-label":`Repeat: ${h}`,className:`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:h===`off`?Z.mutedText:`#fde047`}';
+  if (!html.includes(hudMiniCtrlOrig)) throw new Error('Missing HUD mini controls hook');
+  html = html.replace(hudMiniCtrlOrig, hudMiniCtrlPatch);
+
+  const hudMiniPlayOrig =
+    '(0,$.jsx)(`button`,{type:`button`,onClick:oe,"aria-label":d?`Pause`:`Play`,className:`flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-transform active:scale-95`,style:{backgroundColor:X.accent,color:X.accentContrastText},children:d?(0,$.jsx)(xt,{className:`h-5 w-5`}):(0,$.jsx)(Tt,{className:`ml-0.5 h-5 w-5`})})';
+  const hudMiniPlayPatch =
+    '(0,$.jsxs)(`button`,{type:`button`,onClick:oe,"aria-label":d?`Pause`:`Play`,className:`nexus-hud-play relative flex h-11 w-11 items-center justify-center transition-transform active:scale-95`,children:[' +
+      '(0,$.jsx)(`span`,{"aria-hidden":`true`,className:`nexus-hud-play-core`}),' +
+      '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 48 48`,className:`nexus-hud-play-svg`,fill:`none`,children:[' +
+        '(0,$.jsx)(`path`,{d:`M12 2 H36 L46 12 V36 L36 46 H12 L2 36 V12 Z`,stroke:`#ffe600`,strokeWidth:1.6}),' +
+        '(0,$.jsx)(`path`,{d:`M14 5.5 H34 L42.5 14 V34 L34 42.5 H14 L5.5 34 V14 Z`,stroke:`#fde047`,strokeWidth:1.2,opacity:0.85})' +
+      ']}),' +
+      '(0,$.jsx)(`span`,{className:`relative z-10 flex items-center justify-center`,style:{color:`#fde047`},children:d?(0,$.jsx)(xt,{className:`h-5 w-5`}):(0,$.jsx)(Tt,{className:`ml-0.5 h-5 w-5`})})' +
+    ']})';
+  if (!html.includes(hudMiniPlayOrig)) throw new Error('Missing HUD mini play hook');
+  html = html.replace(hudMiniPlayOrig, hudMiniPlayPatch);
+
+  // Desktop Mini-Player inside DE
+  const hudDeskMiniOrig =
+    'className:`fixed bottom-0 left-60 right-0 z-30 grid h-20 grid-cols-12 items-center gap-4 border-t px-6 backdrop-blur-xl transition-colors duration-300 ${Kn?`pointer-events-none opacity-0`:``}`,style:{backgroundColor:Z.miniBg,borderColor:v?X.accentBorder:Z.subtleBorder,color:Z.text}';
+  const hudDeskMiniPatch =
+    'className:`nexus-hud-desk-mini fixed bottom-0 left-60 right-0 z-30 grid h-20 grid-cols-12 items-center gap-4 border-t px-6 backdrop-blur-xl transition-colors duration-300 ${Kn?`pointer-events-none opacity-0`:``}`,style:{backgroundColor:Z.miniBg,borderColor:v?X.accentBorder:`rgba(34,211,238,0.45)`,color:Z.text}';
+  if (!html.includes(hudDeskMiniOrig)) throw new Error('Missing HUD desktop mini hook');
+  html = html.replace(hudDeskMiniOrig, hudDeskMiniPatch);
+
+  // Sculpted Angled V-Bevel Bottom Navigation Console (Audio, PDFs, Files, Wallpapers)
+  const hudBottomNavOrig =
+    '(0,$.jsx)(`nav`,{"aria-label":`Primary workspaces`,className:`relative z-30 grid nexus-bottom-nav shrink-0 grid-cols-4 border-t border-zinc-800/80 transition-colors duration-200 ${ci?``:si?`bg-black/75`:`bg-[#09090b]`}`,style:ci?{backgroundColor:ci.navBg,borderColor:ci.subtleBorder}:void 0,children:oi.map(e=>{let t=f===e.id;return(0,$.jsxs)(`button`,{type:`button`,onClick:()=>p(e.id),className:`flex flex-col items-center justify-center gap-0.5 transition-colors ${t?ci?``:`text-[#5ea3ff]`:`text-zinc-400 hover:text-zinc-200`}`,style:t&&ci?{color:ci.accentLight}:void 0,children:[e.icon,(0,$.jsx)(`span`,{className:`text-[10px] font-medium tracking-tight`,children:e.label})]},e.id)})})';
+  const hudBottomNavPatch =
+    '(0,$.jsxs)(`nav`,{"aria-label":`Primary workspaces`,className:`nexus-hud-bottom-nav relative z-30 grid nexus-bottom-nav shrink-0 grid-cols-4 transition-colors duration-200 ${ci?``:si?`bg-black/75`:``}`,style:ci?{backgroundColor:ci.navBg}:void 0,children:[' +
+      '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 400 56`,preserveAspectRatio:`none`,className:`pointer-events-none absolute inset-0 h-full w-full`,fill:`none`,children:[' +
+        '(0,$.jsx)(`path`,{d:`M0 3 H88 L106 13 H294 L312 3 H400 V56 H0 Z`,fill:si?`rgba(3,9,15,0.72)`:`rgba(7,21,34,0.96)`}),' +
+        '(0,$.jsx)(`path`,{d:`M0 3 H88 L106 13 H294 L312 3 H400`,stroke:`#22d3ee`,strokeWidth:1.6,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M94 6 L106 56 M200 13 V56 M306 6 L294 56`,stroke:`rgba(34,211,238,0.28)`,strokeWidth:1.1,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:f===`audio`?`M2 3 H87 L98 9`:f===`pdfs`?`M108 13 H198`:f===`files`?`M202 13 H292`:`M302 9 L313 3 H398`,stroke:`#ffe600`,strokeWidth:2.6,vectorEffect:`non-scaling-stroke`})' +
+      ']}),' +
+      'oi.map((e,idx)=>{let t=f===e.id;return(0,$.jsxs)(`button`,{type:`button`,onClick:()=>p(e.id),"data-active":t?`true`:`false`,className:`nexus-hud-nav-btn relative z-10 flex flex-col items-center justify-center gap-0.5 ${idx===1||idx===2?`nexus-hud-nav-mid`:``} transition-colors`,style:t&&ci?{color:ci.accentLight}:void 0,children:[e.icon,(0,$.jsx)(`span`,{className:`text-[10px] font-semibold tracking-tight`,children:e.label})]},e.id)})' +
+    ']})';
+  if (!html.includes(hudBottomNavOrig)) throw new Error('Missing HUD bottom nav hook');
+  html = html.replace(hudBottomNavOrig, hudBottomNavPatch);
+
+  // 55. Cyber-HUD Now Playing (Standard Card, Full-Screen Artwork, Desktop Studio & Cyber Diamond Seekbar)
+  const ctSliderOrig =
+    'className:`steady-drag relative flex h-11 w-full cursor-pointer items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-md`,children:[(0,$.jsx)(`div`,{className:`relative h-1.5 w-full overflow-hidden rounded-full ${s}`,style:c,children:(0,$.jsx)(`div`,{className:`h-full rounded-full`,style:{width:`${g}%`,backgroundColor:o}})}),(0,$.jsx)(`div`,{className:`pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-md will-change-transform`,style:{left:`${g}%`,backgroundColor:o,borderColor:l,transform:f?`translate(-50%, -50%) scale(1.15)`:`translate(-50%, -50%) scale(1)`}})]';
+  const ctSliderPatch =
+    'className:`steady-drag nexus-hud-seek-focus relative flex h-11 w-full cursor-pointer items-center focus-visible:outline-none focus-visible:ring-2 rounded-md`,children:u===`Seek audio position`?[' +
+      '(0,$.jsxs)(`div`,{className:`nexus-hud-seek-rail`,children:[' +
+        '(0,$.jsx)(`div`,{className:`nexus-hud-seek-cyan`}),' +
+        '(0,$.jsx)(`div`,{className:`nexus-hud-seek-gold`,style:{width:`${g}%`}})' +
+      ']}),' +
+      '(0,$.jsxs)(`div`,{className:`nexus-hud-seek-thumb`,style:{left:`${g}%`,transform:f?`translate(-50%, -50%) scale(1.16)`:`translate(-50%, -50%) scale(1)`},children:[' +
+        '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 28 28`,className:`nexus-hud-seek-thumb-svg`,fill:`none`,children:[' +
+          '(0,$.jsx)(`polygon`,{points:`14,2 26,14 14,26 2,14`,stroke:`#22d3ee`,strokeWidth:1.6,fill:`rgba(6,16,26,0.92)`}),' +
+          '(0,$.jsx)(`path`,{d:`M7 9 L14 2 L21 9 M21 19 L14 26 L7 19`,stroke:`#ffe600`,strokeWidth:1.8,strokeLinecap:`round`,strokeLinejoin:`round`}),' +
+          '(0,$.jsx)(`polygon`,{points:`14,8 20,14 14,20 8,14`,fill:`#ffe600`,stroke:`#fff9a6`,strokeWidth:1})' +
+        ']})' +
+      ']})' +
+    ']:[(0,$.jsx)(`div`,{className:`relative h-1.5 w-full overflow-hidden rounded-full ${s}`,style:c,children:(0,$.jsx)(`div`,{className:`h-full rounded-full`,style:{width:`${g}%`,backgroundColor:o}})}),(0,$.jsx)(`div`,{className:`pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-md will-change-transform`,style:{left:`${g}%`,backgroundColor:o,borderColor:l,transform:f?`translate(-50%, -50%) scale(1.15)`:`translate(-50%, -50%) scale(1)`}})]';
+  if (!html.includes(ctSliderOrig)) throw new Error('Missing CT slider hook');
+  html = html.replace(ctSliderOrig, ctSliderPatch);
+
+  // Corner-bracket tag helper (used for [ NOW PLAYING ] and [ ▶ NEXUS #1 ])
+  const hudBracketSvg =
+    '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 120 28`,preserveAspectRatio:`none`,className:`nexus-hud-bracket-svg`,fill:`none`,children:[' +
+      '(0,$.jsx)(`path`,{d:`M9 1.5 H2.5 V26.5 H9`,stroke:`#ffe600`,strokeWidth:1.6,vectorEffect:`non-scaling-stroke`}),' +
+      '(0,$.jsx)(`path`,{d:`M111 1.5 H117.5 V26.5 H111`,stroke:`#ffe600`,strokeWidth:1.6,vectorEffect:`non-scaling-stroke`})' +
+    ']})';
+
+  // Full-Screen Artwork Bezel SVG (Right Panel)
+  const hudFsPerimeterSvg =
+    '(0,$.jsxs)(`div`,{"aria-hidden":`true`,className:`nexus-hud-fs-frame`,children:[' +
+      '(0,$.jsxs)(`svg`,{viewBox:`0 0 360 760`,preserveAspectRatio:`none`,className:`nexus-hud-fs-svg`,fill:`none`,children:[' +
+        '(0,$.jsx)(`path`,{d:`M26 12 H108 L118 18 H242 L252 12 H334 L348 26 V150`,stroke:`#ffe600`,strokeWidth:2.2,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M26 12 L12 26 V150`,stroke:`#ffe600`,strokeWidth:2.2,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M12 162 V336 L18 350 V488 L12 502 V734 L26 748 H94`,stroke:`#ffe600`,strokeWidth:1.9,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M348 162 V336 L342 350 V488 L348 502 V734 L334 748 H266`,stroke:`#ffe600`,strokeWidth:1.9,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M116 748 H244`,stroke:`rgba(255,230,0,0.45)`,strokeWidth:1.2,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M220 9 V15 M226 9 V15 M232 9 V15`,stroke:`#ffe600`,strokeWidth:1.6,vectorEffect:`non-scaling-stroke`})' +
+      ']}),' +
+      '(0,$.jsx)(`svg`,{viewBox:`0 0 40 40`,className:`nexus-hud-fs-cross nexus-hud-fs-cross-tr`,fill:`none`,children:(0,$.jsx)(`path`,{d:`M20 4 V14 M20 26 V36 M4 20 H14 M26 20 H36 M20 12 A8 8 0 1 1 19.9 12`,stroke:`#22d3ee`,strokeWidth:1})}),' +
+      '(0,$.jsx)(`svg`,{viewBox:`0 0 40 40`,className:`nexus-hud-fs-cross nexus-hud-fs-cross-ml`,fill:`none`,children:(0,$.jsx)(`path`,{d:`M20 4 V14 M20 26 V36 M4 20 H14 M26 20 H36 M20 12 A8 8 0 1 1 19.9 12`,stroke:`#ff2a85`,strokeWidth:1})})' +
+    ']}),';
+
+  // Mobile Card Container Class & Background
+  const hudNpSheetOrig =
+    ':`relative flex h-[97dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-black shadow-2xl will-change-transform sm:mx-auto sm:mb-4 sm:h-[93dvh] sm:max-w-lg sm:rounded-3xl`,style:{backgroundColor:rn?Z.bg:Jn?`#050507`:Z.bg,';
+  const hudNpSheetPatch =
+    ':`relative flex h-[97dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-black shadow-2xl will-change-transform sm:mx-auto sm:mb-4 sm:h-[93dvh] sm:max-w-lg sm:rounded-3xl ${!rn&&!Jn?`nexus-hud-np-sheet`:``}`,style:{backgroundColor:rn?Z.bg:Jn?`#050a0f`:`#050a0f`,';
+  if (!html.includes(hudNpSheetOrig)) throw new Error('Missing NowPlaying sheet wrapper hook');
+  html = html.replace(hudNpSheetOrig, hudNpSheetPatch);
+
+  // Full-Screen Artwork Mode (Jn?)
+  const hudFsOrig =
+    'Jn?(()=>{let e=(oa.album&&oa.album!==`<unknown>`?oa.album:``)||aa.folderPath.split(`/`).pop()||``;return(0,$.jsxs)(`div`,{className:`relative flex flex-1 flex-col overflow-hidden bg-zinc-950 text-white select-none`,children:[!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`absolute inset-0 h-full w-full object-cover select-none`}):(0,$.jsx)(`div`,{className:`absolute inset-0 flex items-center justify-center bg-gradient-to-b from-zinc-900 via-[#0d0d12] to-black`,children:(0,$.jsx)(_t,{className:`h-24 w-24 text-zinc-700/60`})}),(0,$.jsx)(`div`,{"aria-hidden":`true`,className:`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/80`}),(0,$.jsxs)(`div`,{onClick:()=>{er?tr(!1):Qn||Xn(e=>!e)},className:`relative z-10 flex flex-1 flex-col justify-between px-5 pt-5 pb-6`,children:[(0,$.jsxs)(`div`,{onClick:e=>e.stopPropagation(),className:`flex items-center justify-between transition-opacity duration-200 ${Yn?`opacity-100`:`opacity-85`}`,children:[(0,$.jsx)(`span`,{}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||uo(!1)},"aria-label":`Switch to card layout`,title:`Card Player`,className:`flex h-11 w-11 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 ${Qn?`opacity-40`:``}`,children:(0,$.jsx)(ht,{className:`h-5 w-5 drop-shadow`})})]}),(0,$.jsx)(`div`,{className:`min-h-[120px] flex-1`}),(0,$.jsxs)(`div`,{className:`space-y-5 transition-opacity duration-200 ${Yn?`opacity-100`:`pointer-events-none opacity-0`}`,children:[(0,$.jsxs)(`div`,{onClick:e=>e.stopPropagation(),className:`flex items-center justify-between gap-2`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||B(Math.max(0,f-10))},"aria-label":`Rewind 10 seconds`,className:`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white transition-transform hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,children:(0,$.jsx)(kt,{className:`h-6 w-6 fill-white drop-shadow`})}),(0,$.jsxs)(`div`,{className:`min-w-0 flex-1 text-center`,children:[(0,$.jsx)(`h2`,{className:`line-clamp-2 text-[19px] font-bold leading-snug tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]`,children:oa.title}),(0,$.jsx)(`p`,{className:`mt-1 truncate text-sm font-medium text-white/85 drop-shadow`,children:oa.artist||`<unknown>`}),e&&(0,$.jsx)(`p`,{className:`mt-0.5 truncate text-xs text-white/75 drop-shadow`,children:e})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||B(Math.min(sa||f+10,f+10))},"aria-label":`Forward 10 seconds`,className:`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white transition-transform hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,children:(0,$.jsx)(Re,{className:`h-6 w-6 fill-white drop-shadow`})})]}),(0,$.jsxs)(`div`,{"data-sheet-no-drag":`true`,onClick:e=>e.stopPropagation(),onPointerDown:e=>e.stopPropagation(),className:`flex items-center gap-3 ${Qn?`pointer-events-none opacity-50`:``}`,children:[(0,$.jsx)(`span`,{className:`w-11 shrink-0 text-left font-mono text-xs font-medium text-white/90 tabular-nums drop-shadow`,children:n9(f)}),(0,$.jsx)(`div`,{className:`min-w-0 flex-1`,children:(0,$.jsx)(CT,{value:f,max:sa>0?sa:1,onChange:e=>{Qn||B(e)},accentColor:`#ffffff`,trackClassName:`bg-transparent`,trackStyle:{backgroundColor:`rgba(255, 255, 255, 0.28)`},thumbBorderColor:`#ffffff`,ariaLabel:`Seek audio position`})}),(0,$.jsx)(`span`,{className:`w-11 shrink-0 text-right font-mono text-xs font-medium text-white/90 tabular-nums drop-shadow`,children:n9(sa)})]}),(0,$.jsxs)(`div`,{onClick:e=>e.stopPropagation(),className:`flex items-center justify-between px-2 pt-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||pe(aa.id)},"aria-label":`Toggle favorite`,className:`flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,children:(0,$.jsx)($e,{className:`h-6 w-6 drop-shadow ${oa.isFavorite?`fill-rose-500 text-rose-500`:`text-white/90`}`})}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||se()},"aria-label":`Previous track`,className:`flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,children:(0,$.jsx)(zt,{className:`h-7 w-7 fill-white drop-shadow`})}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||oe()},"aria-label":d?`Pause`:`Play`,className:`flex h-16 w-16 items-center justify-center rounded-full text-white transition-transform hover:bg-white/10 active:scale-90 ${Qn?`opacity-45`:``}`,children:d?(0,$.jsx)(xt,{className:`h-10 w-10 fill-white drop-shadow-lg`}):(0,$.jsx)(Tt,{className:`ml-1 h-10 w-10 fill-white drop-shadow-lg`})}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||ce()},"aria-label":`Next track`,className:`flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,children:(0,$.jsx)(Bt,{className:`h-7 w-7 fill-white drop-shadow`})}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||Un([aa.id])},"aria-label":`Add to playlist`,title:`Add to Playlist`,className:`flex h-12 w-12 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,children:(0,$.jsx)(ct,{className:`h-6 w-6 drop-shadow`})})]}),(0,$.jsxs)(`div`,{onClick:e=>e.stopPropagation(),className:`relative flex items-center justify-between pt-2`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{tr(!1),$n(e=>!e)},"aria-label":Qn?`Unlock touch controls`:`Lock touch controls`,title:Qn?`Tap to unlock controls`:`Lock screen controls`,className:`flex h-11 items-center gap-2 rounded-full px-3 transition-colors hover:bg-white/10 active:scale-90 ${Qn?`bg-amber-400/20 text-amber-300`:`text-white/80`}`,children:[Qn?(0,$.jsx)(ut,{className:`h-5 w-5`}):(0,$.jsx)(dt,{className:`h-5 w-5`}),Qn&&(0,$.jsx)(`span`,{className:`text-xs font-semibold`,children:`Locked · Tap to unlock`})]}),(0,$.jsxs)(`div`,{className:`relative`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{Qn||tr(e=>!e)},className:`flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white ${Qn?`opacity-40`:``}`,children:[(0,$.jsx)(Tt,{className:`h-3.5 w-3.5 fill-current`}),(0,$.jsx)(`span`,{children:`NEXUS #1`})]})';
+  const hudFsPatch =
+    'Jn?(()=>{let e=(oa.album&&oa.album!==`<unknown>`?oa.album:``)||aa.folderPath.split(`/`).pop()||``;return(0,$.jsxs)(`div`,{className:`relative flex flex-1 flex-col overflow-hidden bg-zinc-950 text-white select-none`,children:[!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`absolute inset-0 h-full w-full object-cover select-none`}):(0,$.jsx)(`div`,{className:`absolute inset-0 flex items-center justify-center bg-gradient-to-b from-zinc-900 via-[#0d0d12] to-black`,children:(0,$.jsx)(_t,{className:`h-24 w-24 text-zinc-700/60`})}),(0,$.jsx)(`div`,{"aria-hidden":`true`,className:`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/85`}),' +
+    hudFsPerimeterSvg +
+    '(0,$.jsxs)(`div`,{onClick:()=>{er?tr(!1):Qn||Xn(e=>!e)},className:`relative z-10 flex flex-1 flex-col justify-between px-5 pt-5 pb-6`,children:[(0,$.jsxs)(`div`,{onClick:e=>e.stopPropagation(),className:`flex items-center justify-between transition-opacity duration-200 ${Yn?`opacity-100`:`opacity-85`}`,children:[(0,$.jsx)(`span`,{}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||uo(!1)},"aria-label":`Switch to card layout`,title:`Card Player`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10 ${Qn?`opacity-40`:``}`,style:{color:`#22d3ee`},children:(0,$.jsx)(ht,{className:`h-5 w-5 drop-shadow`})})]}),(0,$.jsx)(`div`,{className:`min-h-[120px] flex-1`}),(0,$.jsxs)(`div`,{className:`space-y-5 transition-opacity duration-200 ${Yn?`opacity-100`:`pointer-events-none opacity-0`}`,children:[(0,$.jsxs)(`div`,{onClick:e=>e.stopPropagation(),className:`flex items-center justify-between gap-2`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||B(Math.max(0,f-10))},"aria-label":`Rewind 10 seconds`,className:`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-transform hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,style:{color:`#22d3ee`},children:(0,$.jsx)(kt,{className:`h-6 w-6 fill-current drop-shadow`})}),(0,$.jsxs)(`div`,{className:`min-w-0 flex-1 text-center`,children:[(0,$.jsx)(`h2`,{className:`line-clamp-2 text-[19px] font-bold leading-snug tracking-tight`,style:{color:`#fde047`,textShadow:`0 2px 12px rgba(0,0,0,0.92)`},children:oa.title}),(0,$.jsx)(`p`,{className:`mt-1 truncate text-sm font-semibold`,style:{color:`#22d3ee`,textShadow:`0 1px 8px rgba(0,0,0,0.85)`},children:oa.artist||`<unknown>`}),e&&(0,$.jsx)(`p`,{className:`mt-0.5 truncate text-xs font-semibold uppercase tracking-wider`,style:{color:`#ff2a85`,textShadow:`0 1px 8px rgba(0,0,0,0.9)`},children:e})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||B(Math.min(sa||f+10,f+10))},"aria-label":`Forward 10 seconds`,className:`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-transform hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,style:{color:`#22d3ee`},children:(0,$.jsx)(Re,{className:`h-6 w-6 fill-current drop-shadow`})})]}),(0,$.jsxs)(`div`,{"data-sheet-no-drag":`true`,onClick:e=>e.stopPropagation(),onPointerDown:e=>e.stopPropagation(),className:`flex items-center gap-3 ${Qn?`pointer-events-none opacity-50`:``}`,children:[(0,$.jsx)(`span`,{className:`w-11 shrink-0 text-left font-mono text-xs font-semibold tabular-nums`,style:{color:`#fde047`,textShadow:`0 1px 6px rgba(0,0,0,0.9)`},children:n9(f)}),(0,$.jsx)(`div`,{className:`min-w-0 flex-1`,children:(0,$.jsx)(CT,{value:f,max:sa>0?sa:1,onChange:e=>{Qn||B(e)},accentColor:`#ffe600`,trackClassName:`bg-transparent`,trackStyle:{backgroundColor:`rgba(34, 211, 238, 0.28)`},thumbBorderColor:`#ffe600`,ariaLabel:`Seek audio position`})}),(0,$.jsx)(`span`,{className:`w-11 shrink-0 text-right font-mono text-xs font-semibold tabular-nums`,style:{color:`#fde047`,textShadow:`0 1px 6px rgba(0,0,0,0.9)`},children:n9(sa)})]}),(0,$.jsxs)(`div`,{onClick:e=>e.stopPropagation(),className:`flex items-center justify-between px-2 pt-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||pe(aa.id)},"aria-label":`Toggle favorite`,className:`flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,style:{color:oa.isFavorite?`#ff2a85`:`#22d3ee`},children:(0,$.jsx)($e,{className:`h-6 w-6 drop-shadow ${oa.isFavorite?`fill-rose-500`:``}`})}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||se()},"aria-label":`Previous track`,className:`flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,style:{color:`#ffe600`},children:(0,$.jsx)(zt,{className:`h-7 w-7 fill-current drop-shadow`})}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{Qn||oe()},"aria-label":d?`Pause`:`Play`,className:`nexus-hud-fs-play relative flex h-16 w-16 items-center justify-center transition-transform active:scale-90 ${Qn?`opacity-45`:``}`,children:[(0,$.jsx)(`span`,{"aria-hidden":`true`,className:`nexus-hud-fs-play-core`}),(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 68 68`,className:`nexus-hud-fs-play-svg`,fill:`none`,children:[(0,$.jsx)(`path`,{d:`M18 3 H50 L65 18 V50 L50 65 H18 L3 50 V18 Z`,stroke:`#ffe600`,strokeWidth:2.2}),(0,$.jsx)(`path`,{d:`M20 7 H48 L61 20 V48 L48 61 H20 L7 48 V20 Z`,stroke:`#fde047`,strokeWidth:1.2,opacity:0.75})]}),(0,$.jsx)(`span`,{className:`relative z-10 flex items-center justify-center`,style:{color:`#ffe600`},children:d?(0,$.jsx)(xt,{className:`h-8 w-8 fill-current`}):(0,$.jsx)(Tt,{className:`ml-1 h-8 w-8 fill-current`})})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||ce()},"aria-label":`Next track`,className:`flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,style:{color:`#ffe600`},children:(0,$.jsx)(Bt,{className:`h-7 w-7 fill-current drop-shadow`})}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Qn||Un([aa.id])},"aria-label":`Add to playlist`,title:`Add to Playlist`,className:`flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 active:scale-90 ${Qn?`opacity-40`:``}`,style:{color:`#22d3ee`},children:(0,$.jsx)(ct,{className:`h-6 w-6 drop-shadow`})})]}),(0,$.jsxs)(`div`,{onClick:e=>e.stopPropagation(),className:`relative flex items-center justify-between pt-2`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{tr(!1),$n(e=>!e)},"aria-label":Qn?`Unlock touch controls`:`Lock touch controls`,title:Qn?`Tap to unlock controls`:`Lock screen controls`,className:`flex h-11 items-center gap-2 rounded-full px-3 transition-colors hover:bg-white/10 active:scale-90`,style:Qn?{backgroundColor:`rgba(250,204,21,0.22)`,color:`#fde047`}:{color:`#22d3ee`},children:[Qn?(0,$.jsx)(ut,{className:`h-5 w-5`}):(0,$.jsx)(dt,{className:`h-5 w-5`}),Qn&&(0,$.jsx)(`span`,{className:`text-xs font-semibold`,children:`Locked · Tap to unlock`})]}),(0,$.jsxs)(`div`,{className:`relative`,children:[(0,$.jsxs)(`button`,{type:`button`,onClick:()=>{Qn||tr(e=>!e)},className:`nexus-hud-bracket-tag relative inline-flex h-9 items-center gap-1.5 px-3 text-xs font-bold tracking-wide transition-colors hover:bg-white/10 ${Qn?`opacity-40`:``}`,style:{color:`#fde047`,background:`rgba(6,15,24,0.68)`},children:[hudBracketSvg,(0,$.jsx)(Tt,{className:`relative z-10 h-3.5 w-3.5 fill-current`,style:{color:`#ffe600`}}),(0,$.jsx)(`span`,{className:`relative z-10`,children:`NEXUS #1`})]})';
+  if (!html.includes(hudFsOrig)) throw new Error('Missing Fullscreen NowPlaying hook');
+  html = html.replace(hudFsOrig, hudFsPatch);
+
+  // Standard Mobile Card Now Playing (!rn && !Jn, Left Panel)
+  const hudCardTopOrig =
+    'className:`shrink-0 pt-2.5 pb-1`,children:[(0,$.jsx)(`div`,{className:`mx-auto mb-2.5 h-1.5 w-11 rounded-full`,style:{backgroundColor:Z.subtleBorder}}),(0,$.jsxs)(`div`,{className:`flex items-center justify-between px-4`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>qn(!1),"aria-label":`Collapse now playing`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-black/10`,children:(0,$.jsx)(Ee,{className:`h-6 w-6`})}),(0,$.jsx)(`span`,{className:`font-mono text-[11px] font-medium uppercase tracking-widest`,style:{color:Z.mutedText},children:ca?`Audiobook · ${j}×`:`Now Playing`}),(0,$.jsxs)(`div`,{className:`flex items-center gap-0.5`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>Fi(aa,!1),"aria-label":`Lyrics`,title:`Lyrics`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-black/10`,style:{color:(Vt=oa.lyrics)!=null&&Vt.trim()?X.accentLight:Z.mutedText},children:(0,$.jsx)(Be,{className:`h-4.5 w-4.5`})}),(0,$.jsxs)(`button`,{type:`button`,onClick:()=>yr(!0),"aria-label":`Sleep timer`,title:`Sleep Timer`,className:`flex h-11 items-center gap-1 rounded-full px-2 transition-colors hover:bg-black/10`,style:{color:Xe===null?Z.mutedText:X.accentLight},children:[(0,$.jsx)(Yt,{className:`h-4.5 w-4.5`}),Xe!==null&&(0,$.jsx)(`span`,{className:`font-mono text-[11px] font-semibold tabular-nums`,children:Ni(Xe)})]}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Xn(!0),uo(!0)},"aria-label":`Expand artwork full-screen`,title:`Full-Screen Art`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-black/10`,style:{color:Z.mutedText},children:(0,$.jsx)(ft,{className:`h-4.5 w-4.5`})})]})]})]';
+  const hudCardTopPatch =
+    'className:`relative shrink-0 pt-4 pb-1`,children:[' +
+      '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 380 28`,preserveAspectRatio:`none`,className:`nexus-hud-np-top-frame`,fill:`none`,children:[' +
+        '(0,$.jsx)(`path`,{d:`M0 10 H72 L86 2 H148`,stroke:`#ffe600`,strokeWidth:2,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M232 2 H294 L308 10 H380`,stroke:`#ffe600`,strokeWidth:2,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M152 2 L166 10 H214 L228 2`,stroke:`#22d3ee`,strokeWidth:2.6,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M0 15 H56 L72 24 H134`,stroke:`rgba(34,211,238,0.45)`,strokeWidth:1.2,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M246 24 H308 L324 15 H380`,stroke:`rgba(34,211,238,0.45)`,strokeWidth:1.2,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M296 9 H322 L329 4 H303 Z`,fill:`#ff2a85`,opacity:0.9}),' +
+        '(0,$.jsx)(`path`,{d:`M58 9 H84 L77 4 H51 Z`,fill:`#ff2a85`,opacity:0.9})' +
+      ']}),' +
+      '(0,$.jsxs)(`div`,{className:`relative z-10 flex items-center justify-between px-4`,children:[' +
+        '(0,$.jsx)(`button`,{type:`button`,onClick:()=>qn(!1),"aria-label":`Collapse now playing`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:`#22d3ee`},children:(0,$.jsx)(Ee,{className:`h-6 w-6`})}),' +
+        '(0,$.jsxs)(`span`,{className:`nexus-hud-bracket-tag relative inline-flex items-center px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-widest`,style:{color:`#fde047`},children:[hudBracketSvg,(0,$.jsx)(`span`,{className:`relative z-10`,children:ca?`Audiobook · ${j}×`:`Now Playing`})]}),' +
+        '(0,$.jsxs)(`div`,{className:`flex items-center gap-0.5`,children:[' +
+          '(0,$.jsx)(`button`,{type:`button`,onClick:()=>Fi(aa,!1),"aria-label":`Lyrics`,title:`Lyrics`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:(Vt=oa.lyrics)!=null&&Vt.trim()?`#ffe600`:`#22d3ee`},children:(0,$.jsx)(Be,{className:`h-4.5 w-4.5`})}),' +
+          '(0,$.jsxs)(`button`,{type:`button`,onClick:()=>yr(!0),"aria-label":`Sleep timer`,title:`Sleep Timer`,className:`flex h-11 items-center gap-1 rounded-full px-2 transition-colors hover:bg-white/10`,style:{color:Xe===null?`#22d3ee`:`#ffe600`},children:[(0,$.jsx)(Yt,{className:`h-4.5 w-4.5`}),Xe!==null&&(0,$.jsx)(`span`,{className:`font-mono text-[11px] font-semibold tabular-nums`,children:Ni(Xe)})]}),' +
+          '(0,$.jsx)(`button`,{type:`button`,onClick:()=>{Xn(!0),uo(!0)},"aria-label":`Expand artwork full-screen`,title:`Full-Screen Art`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:`#22d3ee`},children:(0,$.jsx)(ft,{className:`h-4.5 w-4.5`})})' +
+        ']})' +
+      ']})' +
+    ']';
+  if (!html.includes(hudCardTopOrig)) throw new Error('Missing Card NowPlaying top header hook');
+  html = html.replace(hudCardTopOrig, hudCardTopPatch);
+
+  // Armored Multi-Color Square Octagonal Artwork SVG Helper (reused for Mobile Card + Desktop Studio)
+  const hudNpArtBezelSvg =
+    '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 320 320`,className:`nexus-hud-np-art-svg`,fill:`none`,children:[' +
+      '(0,$.jsx)(`path`,{d:`M34 11 H286 L309 34 V286 L286 309 H34 L11 286 V34 Z`,stroke:`#22d3ee`,strokeWidth:1.6,opacity:0.92}),' +
+      '(0,$.jsx)(`path`,{d:`M174 8 H274 L312 46 V132`,stroke:`#ffe600`,strokeWidth:6,strokeLinecap:`round`,strokeLinejoin:`round`}),' +
+      '(0,$.jsx)(`path`,{d:`M8 242 V276 L44 312 H122`,stroke:`#ffe600`,strokeWidth:6,strokeLinecap:`round`,strokeLinejoin:`round`}),' +
+      '(0,$.jsx)(`path`,{d:`M204 312 H276 L312 276 V186`,stroke:`#ffe600`,strokeWidth:6,strokeLinecap:`round`,strokeLinejoin:`round`}),' +
+      '(0,$.jsx)(`path`,{d:`M8 134 V44 L44 8 H102`,stroke:`#38f6ff`,strokeWidth:3.2,strokeLinecap:`round`,strokeLinejoin:`round`}),' +
+      '(0,$.jsx)(`path`,{d:`M126 10 H168`,stroke:`#38f6ff`,strokeWidth:4.5,strokeLinecap:`round`}),' +
+      '(0,$.jsx)(`path`,{d:`M134 310 H190`,stroke:`#38f6ff`,strokeWidth:3.8,strokeLinecap:`round`}),' +
+      '(0,$.jsx)(`path`,{d:`M88 15 L95 7 M98 15 L105 7 M108 15 L115 7 M118 15 L125 7`,stroke:`#ff2a85`,strokeWidth:2.6,strokeLinecap:`round`}),' +
+      '(0,$.jsx)(`path`,{d:`M305 144 L313 137 M305 154 L313 147 M305 164 L313 157 M305 174 L313 167`,stroke:`#ff2a85`,strokeWidth:2.6,strokeLinecap:`round`}),' +
+      '(0,$.jsx)(`path`,{d:`M6 212 L14 205 M6 222 L14 215 M6 232 L14 225`,stroke:`#ff2a85`,strokeWidth:2.4,strokeLinecap:`round`})' +
+    ']})';
+
+  const hudCardBodyOrig =
+    '(0,$.jsx)(`div`,{className:`flex flex-1 items-center justify-center py-2`,children:(0,$.jsx)(`div`,{className:`aspect-square w-full max-w-[300px] sm:max-w-[330px] overflow-hidden rounded-2xl shadow-2xl`,style:{backgroundColor:Z.bgSecondary,border:`1px solid ${Z.subtleBorder}`},children:!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsxs)(`div`,{className:`flex h-full w-full flex-col items-center justify-center`,children:[(0,$.jsx)(_t,{className:`h-20 w-20 opacity-40`}),ir&&(0,$.jsx)(`span`,{className:`mt-2 font-mono text-[11px]`,style:{color:Z.mutedText},children:`Art hidden by settings`})]})})}),(0,$.jsxs)(`div`,{className:`mx-auto w-full max-w-md space-y-5`,children:[(0,$.jsxs)(`div`,{className:`flex items-start justify-between gap-3`,children:[(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-0.5 pt-0.5`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>pe(aa.id),"aria-label":oa.isFavorite?`Remove from favorites`:`Add to favorites`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-black/10`,children:(0,$.jsx)($e,{className:`h-5 w-5 ${oa.isFavorite?`fill-rose-500 text-rose-500`:``}`,style:oa.isFavorite?void 0:{color:Z.mutedText}})}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>Rn(aa),"aria-label":`More options for ${oa.title}`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-black/10`,style:{color:Z.mutedText},children:(0,$.jsx)(Ne,{className:`h-5 w-5`})})]}),(0,$.jsxs)(`div`,{className:`min-w-0 flex-1 text-right`,children:[(0,$.jsx)(`h2`,{className:`truncate font-display text-xl font-semibold leading-snug sm:text-2xl`,style:{color:Z.text},children:oa.title}),(0,$.jsx)(`p`,{className:`mt-0.5 truncate text-sm font-medium`,style:{color:Z.mutedText},children:oa.artist})]})]}),(0,$.jsxs)(`div`,{"data-sheet-no-drag":`true`,className:`space-y-1.5`,children:[(0,$.jsx)(CT,{value:f,max:sa>0?sa:1,onChange:B,accentColor:v?X.accentLight:Z.trackFill,trackClassName:`bg-transparent`,trackStyle:{backgroundColor:Z.trackBg},thumbBorderColor:v?X.accentLight:Z.trackFill,ariaLabel:`Seek audio position`}),(0,$.jsxs)(`div`,{className:`flex items-center justify-between font-mono text-xs font-medium tabular-nums`,style:{color:Z.mutedText},children:[(0,$.jsx)(`span`,{children:n9(f)}),(0,$.jsx)(`span`,{children:n9(sa)})]})]}),(0,$.jsxs)(`div`,{className:`flex items-center justify-between pt-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:le,"aria-label":`Shuffle ${m?`On`:`Off`}`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-black/10`,style:{color:m?X.accentLight:Z.mutedText},children:(0,$.jsx)(Rt,{className:`h-5 w-5`})}),(0,$.jsx)(`button`,{type:`button`,onClick:se,"aria-label":`Previous track`,className:`flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-90 hover:bg-black/10`,style:{color:Z.text},children:(0,$.jsx)(zt,{className:`h-7 w-7 fill-current`})}),(0,$.jsx)(`button`,{type:`button`,onClick:oe,"aria-label":d?`Pause`:`Play`,className:`flex h-16 w-16 items-center justify-center rounded-2xl shadow-xl transition-transform active:scale-95`,style:{backgroundColor:v?X.accent:Z.pillBg,border:`2px solid ${v?X.accentBorder:Z.subtleBorder}`,color:v?X.accentContrastText:Z.text},children:d?(0,$.jsx)(xt,{className:`h-8 w-8 fill-current`}):(0,$.jsx)(Tt,{className:`ml-1 h-8 w-8 fill-current`})}),(0,$.jsx)(`button`,{type:`button`,onClick:ce,"aria-label":`Next track`,className:`flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-90 hover:bg-black/10`,style:{color:Z.text},children:(0,$.jsx)(Bt,{className:`h-7 w-7 fill-current`})}),(0,$.jsxs)(`button`,{type:`button`,onClick:V,"aria-label":`Repeat: ${h}`,className:`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-black/10`,style:{color:h===`off`?Z.mutedText:X.accentLight},children:[(0,$.jsx)(Ot,{className:`h-5 w-5`}),h===`one`&&(0,$.jsx)(`span`,{className:`absolute right-2 top-2 font-mono text-[9px] font-bold`,style:{color:X.accentLight},children:`1`})]})]})';
+  const hudCardBodyPatch =
+    '(0,$.jsx)(`div`,{className:`flex flex-1 items-center justify-center py-3`,children:(0,$.jsxs)(`div`,{className:`nexus-hud-np-art-wrap`,children:[(0,$.jsx)(`div`,{className:`nexus-hud-np-art`,children:!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsxs)(`div`,{className:`flex h-full w-full flex-col items-center justify-center`,children:[(0,$.jsx)(_t,{className:`h-20 w-20`,style:{color:`rgba(34,211,238,0.45)`}}),ir&&(0,$.jsx)(`span`,{className:`mt-2 font-mono text-[11px]`,style:{color:`#22d3ee`},children:`Art hidden by settings`})]})}),' +
+    hudNpArtBezelSvg +
+    ']})}),(0,$.jsxs)(`div`,{className:`mx-auto w-full max-w-md space-y-5`,children:[(0,$.jsxs)(`div`,{className:`flex items-start justify-between gap-3`,children:[(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center gap-0.5 pt-0.5`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>pe(aa.id),"aria-label":oa.isFavorite?`Remove from favorites`:`Add to favorites`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:oa.isFavorite?`#ff2a85`:`#22d3ee`},children:(0,$.jsx)($e,{className:`h-5 w-5 ${oa.isFavorite?`fill-rose-500`:``}`})}),(0,$.jsx)(`button`,{type:`button`,onClick:()=>Rn(aa),"aria-label":`More options for ${oa.title}`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:`#22d3ee`},children:(0,$.jsx)(Ne,{className:`h-5 w-5`})})]}),(0,$.jsxs)(`div`,{className:`min-w-0 flex-1 text-right`,children:[(0,$.jsx)(`h2`,{className:`truncate font-display text-xl font-bold leading-snug sm:text-2xl`,style:{color:`#fde047`},children:oa.title}),(0,$.jsx)(`p`,{className:`mt-0.5 truncate text-sm font-medium`,style:{color:`#22d3ee`},children:oa.artist})]})]}),(0,$.jsxs)(`div`,{"data-sheet-no-drag":`true`,className:`space-y-1.5`,children:[(0,$.jsx)(CT,{value:f,max:sa>0?sa:1,onChange:B,accentColor:`#ffe600`,trackClassName:`bg-transparent`,trackStyle:{backgroundColor:`rgba(34,211,238,0.22)`},thumbBorderColor:`#ffe600`,ariaLabel:`Seek audio position`}),(0,$.jsxs)(`div`,{className:`flex items-center justify-between font-mono text-xs font-semibold tabular-nums`,style:{color:`#fde047`},children:[(0,$.jsx)(`span`,{children:n9(f)}),(0,$.jsx)(`span`,{children:n9(sa)})]})]}),(0,$.jsxs)(`div`,{className:`flex items-center justify-between pt-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:le,"aria-label":`Shuffle ${m?`On`:`Off`}`,className:`flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:m?`#ffe600`:`#22d3ee`},children:(0,$.jsx)(Rt,{className:`h-5 w-5`})}),(0,$.jsx)(`button`,{type:`button`,onClick:se,"aria-label":`Previous track`,className:`flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-90 hover:bg-white/10`,style:{color:`#ffe600`},children:(0,$.jsx)(zt,{className:`h-7 w-7 fill-current`})}),(0,$.jsxs)(`button`,{type:`button`,onClick:oe,"aria-label":d?`Pause`:`Play`,className:`nexus-hud-np-play relative flex items-center justify-center transition-transform active:scale-95`,children:[(0,$.jsx)(`span`,{"aria-hidden":`true`,className:`nexus-hud-np-play-core`}),(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 84 84`,className:`nexus-hud-np-play-svg`,fill:`none`,children:[(0,$.jsx)(`path`,{d:`M25 11 H59 L73 25 V59 L59 73 H25 L11 59 V25 Z`,stroke:`#ffe600`,strokeWidth:2.6}),(0,$.jsx)(`path`,{d:`M27 14.5 H57 L69.5 27 V57 L57 69.5 H27 L14.5 57 V27 Z`,stroke:`#fde047`,strokeWidth:1.1,opacity:0.65}),(0,$.jsx)(`path`,{d:`M29 4 H55 M29 80 H55`,stroke:`#22d3ee`,strokeWidth:3.2,strokeLinecap:`round`}),(0,$.jsx)(`path`,{d:`M6 25 L20 11 M64 11 L78 25 M6 59 L20 73 M64 73 L78 59`,stroke:`#ff2a85`,strokeWidth:3.2,strokeLinecap:`round`})]}),(0,$.jsx)(`span`,{className:`relative z-10 flex items-center justify-center`,style:{color:`#fde047`},children:d?(0,$.jsx)(xt,{className:`h-8 w-8 fill-current`}):(0,$.jsx)(Tt,{className:`ml-1 h-8 w-8 fill-current`})})]}),(0,$.jsx)(`button`,{type:`button`,onClick:ce,"aria-label":`Next track`,className:`flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-90 hover:bg-white/10`,style:{color:`#ffe600`},children:(0,$.jsx)(Bt,{className:`h-7 w-7 fill-current`})}),(0,$.jsxs)(`button`,{type:`button`,onClick:V,"aria-label":`Repeat: ${h}`,className:`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:h===`off`?`#22d3ee`:`#ffe600`},children:[(0,$.jsx)(Ot,{className:`h-5 w-5`}),h===`one`&&(0,$.jsx)(`span`,{className:`absolute right-2 top-2 font-mono text-[9px] font-bold`,style:{color:`#ffe600`},children:`1`})]})]})';
+  if (!html.includes(hudCardBodyOrig)) throw new Error('Missing Card NowPlaying body hook');
+  html = html.replace(hudCardBodyOrig, hudCardBodyPatch);
+
+  // Card NowPlaying Bottom Console Footer
+  const hudCardBotOrig =
+    'className:`flex h-14 shrink-0 items-center justify-between px-4 sm:px-6`,style:{borderTop:`1px solid ${Z.subtleBorder}`},children:[(0,$.jsxs)(`div`,{className:`flex items-center gap-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>sr(!0),"aria-label":`Player settings`,className:`flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-black/10`,style:{color:Z.mutedText},children:(0,$.jsx)(It,{className:`h-4 w-4`})})]})';
+  const hudCardBotPatch =
+    'className:`relative flex h-14 shrink-0 items-center justify-between px-4 sm:px-6`,style:{borderTop:`1px solid rgba(34,211,238,0.2)`},children:[' +
+      '(0,$.jsxs)(`svg`,{"aria-hidden":`true`,viewBox:`0 0 380 18`,preserveAspectRatio:`none`,className:`nexus-hud-np-bot-frame`,fill:`none`,children:[' +
+        '(0,$.jsx)(`path`,{d:`M0 16 H96 L112 6 H268 L284 16 H380`,stroke:`rgba(34,211,238,0.52)`,strokeWidth:1.4,vectorEffect:`non-scaling-stroke`}),' +
+        '(0,$.jsx)(`path`,{d:`M168 6 H212`,stroke:`#38f6ff`,strokeWidth:3.5,strokeLinecap:`round`,vectorEffect:`non-scaling-stroke`})' +
+      ']}),' +
+      '(0,$.jsxs)(`div`,{className:`relative z-10 flex items-center gap-1`,children:[(0,$.jsx)(`button`,{type:`button`,onClick:()=>sr(!0),"aria-label":`Player settings`,className:`flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-white/10`,style:{color:`#22d3ee`},children:(0,$.jsx)(It,{className:`h-4 w-4`})})]})';
+  if (!html.includes(hudCardBotOrig)) throw new Error('Missing Card NowPlaying bottom bar hook');
+  html = html.replace(hudCardBotOrig, hudCardBotPatch);
+
+  // Desktop Studio Cover Artwork Frame
+  const hudStudioCoverOrig =
+    'className:`aspect-square w-full max-w-[300px] xl:max-w-[340px] overflow-hidden rounded-2xl shadow-2xl`,style:{backgroundColor:Z.bgSecondary,border:`1px solid ${Z.subtleBorder}`},children:!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsxs)(`div`,{className:`flex h-full w-full flex-col items-center justify-center`,children:[(0,$.jsx)(_t,{className:`h-20 w-20 opacity-40`}),ir&&(0,$.jsx)(`span`,{className:`mt-2 font-mono text-[11px]`,style:{color:Z.mutedText},children:`Art hidden by settings`})]})';
+  const hudStudioCoverPatch =
+    'className:`nexus-hud-np-art-wrap`,children:[(0,$.jsx)(`div`,{className:`nexus-hud-np-art`,children:!ir&&oa.coverUrl?(0,$.jsx)(`img`,{src:oa.coverUrl,alt:oa.title,referrerPolicy:`no-referrer`,className:`h-full w-full object-cover`}):(0,$.jsxs)(`div`,{className:`flex h-full w-full flex-col items-center justify-center`,children:[(0,$.jsx)(_t,{className:`h-20 w-20`,style:{color:`rgba(34,211,238,0.45)`}}),ir&&(0,$.jsx)(`span`,{className:`mt-2 font-mono text-[11px]`,style:{color:`#22d3ee`},children:`Art hidden by settings`})]})}),' +
+    hudNpArtBezelSvg +
+    ']';
+  if (html.includes(hudStudioCoverOrig)) {
+    html = html.replace(hudStudioCoverOrig, hudStudioCoverPatch);
+  }
+
+  // Inject Self-Contained Pure CSS Cyber HUD Stylesheet into <head> (zero reliance on uncompiled Tailwind arbitrary classes)
+  const cyberCss =
+    '<style id="__nexus-cyber-hud-style__">' +
+    ':root{--nx-hud-gold:#ffe600;--nx-hud-gold-hi:#fde047;--nx-hud-cyan:#22d3ee;--nx-hud-pink:#ff2a85;--nx-hud-bg:#050a0f;}' +
+    '.nexus-hud-shell,.nexus-hud-canvas{background-color:#050a0f;background-image:radial-gradient(120% 55% at 8% -5%,rgba(34,211,238,0.16),transparent 52%),radial-gradient(95% 45% at 96% 6%,rgba(255,230,0,0.08),transparent 48%),radial-gradient(90% 45% at 50% 100%,rgba(34,211,238,0.1),transparent 55%),linear-gradient(rgba(34,211,238,0.032) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,0.032) 1px,transparent 1px);background-size:100% 100%,100% 100%,100% 100%,28px 28px,28px 28px;}' +
+    '.nexus-hud-header{background:linear-gradient(180deg,rgba(7,23,36,0.93) 0%,rgba(5,12,20,0.88) 100%);border-bottom:1px solid var(--nexus-line-mid,rgba(34,211,238,0.34));box-shadow:0 4px 20px rgba(0,0,0,0.48),inset 0 -1px 0 rgba(255,230,0,0.15);}' +
+    '.nexus-hud-pcb-svg{position:absolute;inset:0;width:100%;height:100%;opacity:0.35;pointer-events:none;}' +
+    '.nexus-hud-logo-wrap{padding:0;line-height:0;}' +
+    '.nexus-hud-logo-wordmark{display:block;width:120px;height:35px;overflow:visible;filter:drop-shadow(0 0 8px rgba(255,42,133,0.34)) drop-shadow(0 0 10px rgba(34,211,238,0.28));}' +
+    '@media(min-width:400px){.nexus-hud-logo-wordmark{width:136px;height:39px;}}' +
+    '@media(min-width:640px){.nexus-hud-logo-wordmark{width:162px;height:46px;}}' +
+    '.nexus-hud-logo-desk{display:inline-flex;align-items:center;line-height:0;}' +
+    '.nexus-hud-logo-svg-desk{display:block;width:184px;height:52px;overflow:visible;filter:drop-shadow(0 0 10px rgba(255,42,133,0.38)) drop-shadow(0 0 12px rgba(34,211,238,0.3));}' +
+    '.nexus-hud-reticle{width:36px;height:36px;border:1px solid rgba(34,211,238,0.35)!important;background:radial-gradient(circle at 50% 42%,rgba(14,46,64,0.82),rgba(5,14,22,0.95))!important;box-shadow:inset 0 0 10px rgba(34,211,238,0.16),0 0 12px rgba(34,211,238,0.18);transition:transform 140ms cubic-bezier(0.16,1,0.3,1),filter 140ms;}' +
+    '@media(min-width:640px){.nexus-hud-reticle{width:40px;height:40px;}.nexus-hud-reticle-rescan{width:auto;padding:0 12px;}}' +
+    '.nexus-hud-rescan-label{color:#cffafe;}' +
+    '.nexus-hud-reticle-pill{height:32px;padding:0 8px;font-size:10.5px;gap:4px;border:1px solid rgba(34,211,238,0.38)!important;background:radial-gradient(circle at 50% 42%,rgba(14,46,64,0.82),rgba(5,14,22,0.95))!important;box-shadow:inset 0 0 10px rgba(34,211,238,0.16),0 0 10px rgba(34,211,238,0.16);}' +
+    '.nexus-hud-reticle-svg{position:absolute;top:-3px;left:-3px;width:calc(100% + 6px);height:calc(100% + 6px);pointer-events:none;}' +
+    '.nexus-hud-reticle:hover,.nexus-hud-reticle-pill:hover{filter:drop-shadow(0 0 8px rgba(34,211,238,0.5));}' +
+    '.nexus-hud-reticle:active,.nexus-hud-reticle-pill:active{transform:scale(0.95);}' +
+    '.nexus-hud-reticle-active{box-shadow:inset 0 0 12px rgba(255,230,0,0.28),0 0 16px rgba(255,230,0,0.35)!important;color:#ffe600!important;}' +
+    '.nexus-hud-tab{position:relative;display:inline-flex;align-items:center;justify-content:center;height:40px;padding:3px;flex-shrink:0;white-space:nowrap;filter:drop-shadow(0 0 4px rgba(34,211,238,0.2));}' +
+    '.nexus-hud-tab[data-active="true"]{filter:drop-shadow(0 0 10px rgba(255,230,0,0.4)) drop-shadow(0 0 5px rgba(255,42,133,0.45));}' +
+    '.nexus-hud-tab-cap-l{position:absolute;left:0;top:0;width:22px;height:40px;pointer-events:none;}' +
+    '.nexus-hud-tab-cap-r{position:absolute;right:0;top:0;width:22px;height:40px;pointer-events:none;}' +
+    '.nexus-hud-tab-edge-t{position:absolute;left:21px;right:21px;top:1px;height:1.8px;pointer-events:none;}' +
+    '.nexus-hud-tab-edge-b{position:absolute;left:21px;right:21px;bottom:1px;height:1.8px;pointer-events:none;}' +
+    '.nexus-hud-tab-inner{position:relative;z-index:10;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;font-weight:600;color:#f1f5f9;clip-path:polygon(8px 0,calc(100% - 4px) 0,100% 5px,100% calc(100% - 8px),calc(100% - 8px) 100%,4px 100%,0 calc(100% - 5px),0 8px);background:linear-gradient(135deg,rgba(12,30,45,0.95),rgba(7,18,28,0.97));box-shadow:inset 0 0 0 1px rgba(34,211,238,0.42);}' +
+    '.nexus-hud-tab-inner[data-active="true"]{font-weight:800;color:#09090b;background:linear-gradient(135deg,#fff59d 0%,#ffe600 54%,#f59e0b 100%)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.45)!important;}' +
+    '.nexus-hud-tab-count{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;color:#cbd5e1;}' +
+    '.nexus-hud-tab-inner[data-active="true"] .nexus-hud-tab-count{color:#09090b;opacity:0.82;}' +
+    '.nexus-hud-tab-chev{margin-left:2px;font-size:13px;font-weight:900;line-height:1;color:#09090b;opacity:0.88;}' +
+    '.nexus-hud-art-box{position:relative;overflow:visible;filter:drop-shadow(0 0 7px rgba(56,246,255,0.42));}' +
+    '.nexus-hud-art-box[data-active="true"]{filter:drop-shadow(0 0 11px rgba(255,230,0,0.58));}' +
+    '.nexus-hud-art{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;background:#06111c;clip-path:polygon(18.75% 0%,81.25% 0%,100% 18.75%,100% 81.25%,81.25% 100%,18.75% 100%,0% 81.25%,0% 18.75%);}' +
+    '.nexus-hud-art-svg{position:absolute;top:-5px;left:-5px;right:-5px;bottom:-5px;width:calc(100% + 10px);height:calc(100% + 10px);pointer-events:none;z-index:20;overflow:visible;}' +
+    '.nexus-hud-eq-wrap{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:12px;background:rgba(6,15,23,0.84);}' +
+    '.nexus-hud-eq-bar{width:4.5px;border-radius:9999px;}' +
+    '.nexus-hud-eq-1{height:14px;}.nexus-hud-eq-2{height:21px;}.nexus-hud-eq-3{height:12px;}' +
+    '.nexus-hud-eq-1-idle{height:11px;opacity:0.9;}.nexus-hud-eq-2-idle{height:18px;opacity:0.95;}.nexus-hud-eq-3-idle{height:9px;opacity:0.9;}' +
+    '.nexus-hud-row{border-bottom:1px solid var(--nexus-line-soft,rgba(34,211,238,0.12));border-radius:0!important;}' +
+    '.nexus-hud-row:hover{background-color:rgba(6,182,212,0.06);}' +
+    '.nexus-hud-row.lightweight-row{contain:layout style;min-height:68px;}' +
+    '.nexus-hud-row[data-active="true"]{background:linear-gradient(90deg,rgba(255,230,0,0.22) 0%,rgba(234,179,8,0.11) 62%,rgba(34,211,238,0.15) 100%)!important;box-shadow:0 0 18px rgba(255,230,0,0.16);}' +
+    '.nexus-hud-row-title{color:#f8fafc;letter-spacing:-0.01em;}' +
+    '.nexus-hud-row[data-active="true"] .nexus-hud-row-title{color:#ffffff;}' +
+    '.nexus-hud-row-scan{position:absolute;inset:0;z-index:0;pointer-events:none;}' +
+    '.nexus-hud-row-top{position:absolute;left:0;right:0;top:0;height:1.5px;background:linear-gradient(90deg,rgba(255,230,0,0.88),#fde047,#22d3ee);}' +
+    '.nexus-hud-row-bot{position:absolute;left:0;right:0;bottom:0;height:1.5px;background:linear-gradient(90deg,rgba(255,230,0,0.88),#facc15,#22d3ee);}' +
+    '.nexus-hud-row-lcap{position:absolute;left:0;top:0;bottom:0;width:38px;height:100%;opacity:0.32;pointer-events:none;}' +
+    '.nexus-hud-row-rcap{position:absolute;right:0;top:0;bottom:0;width:98px;height:100%;pointer-events:none;}' +
+    '.nexus-hud-mini{filter:drop-shadow(0 10px 24px rgba(0,0,0,0.75)) drop-shadow(0 0 8px rgba(34,211,238,0.18));}' +
+    '.nexus-hud-mini-bg{position:absolute;top:2px;right:2px;bottom:2px;left:24px;z-index:0;pointer-events:none;background:linear-gradient(135deg,rgba(8,22,36,0.96) 0%,rgba(4,10,18,0.98) 100%);clip-path:polygon(13px 0,calc(100% - 13px) 0,100% 13px,100% calc(100% - 13px),calc(100% - 13px) 100%,13px 100%,0 calc(100% - 13px),0 13px);}' +
+    '.nexus-hud-mini-rcap{position:absolute;top:0;right:0;bottom:0;width:128px;height:100%;z-index:20;pointer-events:none;}' +
+    '.nexus-hud-mini-rail-t{position:absolute;top:2px;left:50px;right:127px;height:2px;background:#ffe600;z-index:20;pointer-events:none;}' +
+    '.nexus-hud-mini-rail-b{position:absolute;bottom:2px;left:50px;right:127px;height:2px;background:#ffe600;z-index:20;pointer-events:none;}' +
+    '.nexus-hud-mini-album{color:#fde047;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;}' +
+    '.nexus-hud-mini-title{font-size:13.5px;font-weight:700;line-height:1.25;}' +
+    '.nexus-hud-mini-artist{font-size:11px;}' +
+    '.nexus-hud-play{filter:drop-shadow(0 0 10px rgba(255,230,0,0.35));}' +
+    '.nexus-hud-play-core{position:absolute;inset:2px;pointer-events:none;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);background:radial-gradient(circle at 50% 42%,rgba(255,230,0,0.28),rgba(234,179,8,0.14));}' +
+    '.nexus-hud-play-svg{position:absolute;top:-2px;left:-2px;width:48px;height:48px;pointer-events:none;}' +
+    '.nexus-hud-bottom-nav{background:transparent!important;border-top:none!important;filter:drop-shadow(0 -6px 20px rgba(0,0,0,0.65));}' +
+    '.nexus-hud-nav-btn{color:rgba(207,250,254,0.75);}' +
+    '.nexus-hud-nav-btn:hover{color:#cffafe;}' +
+    '.nexus-hud-nav-btn[data-active="true"]{color:#fde047;background:radial-gradient(85% 95% at 50% 8%,rgba(255,230,0,0.24),transparent 76%);}' +
+    '.nexus-hud-nav-mid{padding-top:6px;}' +
+    '.nexus-hud-sidebar{background:linear-gradient(180deg,rgba(6,16,26,0.97) 0%,rgba(4,9,15,0.99) 100%);border-right:1.5px solid rgba(34,211,238,0.34);}' +
+    '.nexus-hud-desk-mini{box-shadow:0 -4px 24px rgba(0,0,0,0.65),0 -1px 14px rgba(34,211,238,0.22);}' +
+    '.nexus-hud-np-sheet{background-color:#050a0f!important;background-image:radial-gradient(110% 48% at 50% 18%,rgba(34,211,238,0.12),transparent 62%),radial-gradient(85% 40% at 50% 82%,rgba(255,230,0,0.08),transparent 60%),linear-gradient(rgba(34,211,238,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,0.03) 1px,transparent 1px);background-size:100% 100%,100% 100%,28px 28px,28px 28px;}' +
+    '.nexus-hud-np-top-frame{position:absolute;top:0;left:0;right:0;width:100%;height:26px;pointer-events:none;z-index:0;}' +
+    '.nexus-hud-np-bot-frame{position:absolute;bottom:0;left:0;right:0;width:100%;height:18px;pointer-events:none;z-index:0;}' +
+    '.nexus-hud-bracket-tag{position:relative;}' +
+    '.nexus-hud-bracket-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}' +
+    '.nexus-hud-np-art-wrap{position:relative;width:100%;max-width:296px;aspect-ratio:1/1;overflow:visible;filter:drop-shadow(0 12px 32px rgba(0,0,0,0.72)) drop-shadow(0 0 12px rgba(34,211,238,0.22));}' +
+    '@media(min-width:640px){.nexus-hud-np-art-wrap{max-width:320px;}}' +
+    '.nexus-hud-np-art{position:relative;width:100%;height:100%;overflow:hidden;background:#06111c;clip-path:polygon(8% 0%,92% 0%,100% 8%,100% 92%,92% 100%,8% 100%,0% 92%,0% 8%);}' +
+    '.nexus-hud-np-art-svg{position:absolute;top:-10px;left:-10px;right:-10px;bottom:-10px;width:calc(100% + 20px);height:calc(100% + 20px);pointer-events:none;z-index:20;overflow:visible;}' +
+    '.nexus-hud-np-play{width:76px;height:76px;filter:drop-shadow(0 0 14px rgba(255,230,0,0.34)) drop-shadow(0 0 8px rgba(255,42,133,0.35));}' +
+    '.nexus-hud-np-play-core{position:absolute;inset:12px;pointer-events:none;clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px);background:radial-gradient(circle at 50% 44%,rgba(255,230,0,0.3),rgba(234,179,8,0.12));}' +
+    '.nexus-hud-np-play-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}' +
+    '.nexus-hud-seek-focus:focus-visible{box-shadow:0 0 0 2px #22d3ee!important;}' +
+    '.nexus-hud-seek-rail{position:relative;width:100%;height:12px;background:rgba(4,12,20,0.78);border:1px solid rgba(34,211,238,0.52);clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%);box-shadow:0 0 10px rgba(34,211,238,0.22);overflow:hidden;}' +
+    '.nexus-hud-seek-cyan{position:absolute;inset:2px;background:linear-gradient(90deg,rgba(34,211,238,0.68) 0%,rgba(56,246,255,0.55) 65%,rgba(34,211,238,0.18) 100%);}' +
+    '.nexus-hud-seek-gold{position:relative;height:100%;background:linear-gradient(90deg,#f59e0b 0%,#ffe600 70%,#fff9a6 100%);box-shadow:0 0 12px rgba(255,230,0,0.75);}' +
+    '.nexus-hud-seek-thumb{pointer-events:none;position:absolute;top:50%;width:26px;height:26px;z-index:10;will-change:transform;filter:drop-shadow(0 0 8px rgba(255,230,0,0.65)) drop-shadow(0 0 5px rgba(34,211,238,0.6));}' +
+    '.nexus-hud-seek-thumb-svg{display:block;width:100%;height:100%;}' +
+    '.nexus-hud-fs-frame{position:absolute;inset:0;z-index:20;pointer-events:none;}' +
+    '.nexus-hud-fs-svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 8px rgba(255,230,0,0.35));}' +
+    '.nexus-hud-fs-cross{position:absolute;width:44px;height:44px;opacity:0.42;pointer-events:none;}' +
+    '.nexus-hud-fs-cross-tr{top:64px;right:24px;}' +
+    '.nexus-hud-fs-cross-ml{top:28%;left:22px;}' +
+    '.nexus-hud-fs-play{filter:drop-shadow(0 0 16px rgba(255,230,0,0.45));}' +
+    '.nexus-hud-fs-play-core{position:absolute;inset:3px;pointer-events:none;clip-path:polygon(15px 0,calc(100% - 15px) 0,100% 15px,100% calc(100% - 15px),calc(100% - 15px) 100%,15px 100%,0 calc(100% - 15px),0 15px);background:radial-gradient(circle at 50% 42%,rgba(255,230,0,0.28),rgba(10,16,24,0.78));}' +
+    '.nexus-hud-fs-play-svg{position:absolute;inset:-2px;width:calc(100% + 4px);height:calc(100% + 4px);pointer-events:none;}' +
+    '</style>';
+  html = html.replace('</head>', `${cyberCss}</head>`);
 
   fs.writeFileSync(outputHtmlPath, html, 'utf8');
   console.log(

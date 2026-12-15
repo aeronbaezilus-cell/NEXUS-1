@@ -24,6 +24,14 @@ import {
   hydrateTrackMetaMap,
   saveMediaProgress,
 } from './nexusMediaProgress';
+import {
+  addSongsToClock,
+  getClockSongsCount,
+  initNexusClock,
+  mountHeaderClock,
+  openClockModal,
+  openFullClockScreen,
+} from './nexusClock';
 
 export type HubSectionId =
   | 'video'
@@ -32,7 +40,8 @@ export type HubSectionId =
   | 'downloads'
   | 'history'
   | 'playlist'
-  | 'private';
+  | 'private'
+  | 'clock';
 
 export interface HubFileEntry {
   id: string;
@@ -167,6 +176,7 @@ const SECTIONS: Array<{ id: HubSectionId; label: string }> = [
   { id: 'history', label: 'History' },
   { id: 'playlist', label: 'Playlist' },
   { id: 'private', label: 'Private' },
+  { id: 'clock', label: 'Clock' },
 ];
 
 let appState: HubAppSnapshot | null = null;
@@ -569,6 +579,7 @@ function computeCounts(): Record<HubSectionId, number> {
     history: history.length,
     playlist: playlists.length,
     private: privCount,
+    clock: getClockSongsCount(),
   };
 }
 
@@ -663,6 +674,10 @@ function svgIcon(id: HubSectionId | 'heart' | 'heart-filled' | 'close' | 'back' 
       add('path', { d: 'M14.12 14.12a3 3 0 1 1-4.24-4.24' });
       add('line', { x1: '2', y1: '2', x2: '22', y2: '22' });
       break;
+    case 'clock':
+      add('circle', { cx: '12', cy: '12', r: '9' });
+      add('polyline', { points: '12 7 12 12 15.5 14' });
+      break;
     case 'close':
       add('line', { x1: '18', y1: '6', x2: '6', y2: '18' });
       add('line', { x1: '6', y1: '6', x2: '18', y2: '18' });
@@ -744,9 +759,9 @@ function ensureStyles(): void {
       min-height: 32px;
       padding: 0 8px;
       border-radius: 10px;
-      border: 1px solid var(--nexus-line-soft, rgba(255, 255, 255, 0.08));
-      background: rgba(255, 255, 255, 0.025);
-      color: var(--nexus-text-soft, rgba(212, 212, 216, 0.8));
+      border: 1px solid var(--nexus-line-soft, rgba(34, 211, 238, 0.28));
+      background: rgba(8, 22, 34, 0.72);
+      color: var(--nexus-text-soft, rgba(165, 243, 252, 0.9));
       font-size: 11px;
       font-weight: 500;
       white-space: nowrap;
@@ -755,9 +770,9 @@ function ensureStyles(): void {
       transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms;
     }
     .nh-collapse-btn:hover {
-      background: rgba(255, 255, 255, 0.07);
-      border-color: var(--nexus-line-strong, rgba(255, 255, 255, 0.16));
-      color: rgba(255, 255, 255, 0.95);
+      background: rgba(14, 36, 54, 0.88);
+      border-color: var(--nexus-line-strong, rgba(250, 204, 21, 0.65));
+      color: #fde047;
     }
     .nh-grid {
       display: grid;
@@ -766,7 +781,7 @@ function ensureStyles(): void {
     }
     @media (min-width: 640px) {
       .nh-grid {
-        grid-template-columns: repeat(7, minmax(0, 1fr));
+        grid-template-columns: repeat(8, minmax(0, 1fr));
         gap: 10px;
       }
     }
@@ -777,10 +792,10 @@ function ensureStyles(): void {
       justify-content: center;
       min-height: 92px;
       padding: 10px 4px;
-      border-radius: 16px;
-      border: 1px solid var(--nexus-line-mid, rgba(255, 255, 255, 0.085));
-      background: rgba(255, 255, 255, 0.035);
-      color: rgba(244, 244, 245, 0.95);
+      clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+      border: 1px solid var(--nexus-line-mid, rgba(34, 211, 238, 0.32));
+      background: linear-gradient(145deg, rgba(9, 22, 34, 0.84), rgba(5, 12, 20, 0.9));
+      color: rgba(248, 250, 252, 0.95);
       cursor: pointer;
       user-select: none;
       touch-action: manipulation;
@@ -790,14 +805,14 @@ function ensureStyles(): void {
         transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
     }
     .nh-tile:hover {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: var(--nexus-line-strong, rgba(255, 255, 255, 0.18));
+      background: linear-gradient(145deg, rgba(16, 36, 52, 0.92), rgba(8, 18, 28, 0.95));
+      border-color: var(--nexus-line-strong, rgba(250, 204, 21, 0.68));
     }
     .nh-tile:active {
       transform: scale(0.96);
     }
     .nh-tile:focus-visible, .nh-btn:focus-visible, .nh-icon-btn:focus-visible, .nh-back-btn:focus-visible, .nh-empty-cta:focus-visible, .nh-seg-btn:focus-visible {
-      outline: 2px solid rgba(255, 255, 255, 0.55);
+      outline: 2px solid rgba(250, 204, 21, 0.72);
       outline-offset: 2px;
     }
     .nh-icon-box {
@@ -806,10 +821,10 @@ function ensureStyles(): void {
       justify-content: center;
       width: 40px;
       height: 40px;
-      border-radius: 12px;
-      border: 1px solid var(--nexus-line-mid, rgba(255, 255, 255, 0.11));
-      background: rgba(255, 255, 255, 0.045);
-      color: rgba(244, 244, 245, 0.92);
+      clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+      border: 1px solid var(--nexus-line-mid, rgba(34, 211, 238, 0.55));
+      background: rgba(34, 211, 238, 0.08);
+      color: #67e8f9;
     }
     .nh-tile-label {
       margin-top: 8px;
@@ -818,15 +833,15 @@ function ensureStyles(): void {
       text-overflow: ellipsis;
       white-space: nowrap;
       font-size: 11.5px;
-      font-weight: 500;
+      font-weight: 600;
       letter-spacing: -0.01em;
-      color: rgba(244, 244, 245, 0.92);
+      color: rgba(248, 250, 252, 0.94);
     }
     .nh-tile-count {
       margin-top: 2px;
       font-size: 11px;
       font-variant-numeric: tabular-nums;
-      color: rgba(161, 161, 170, 0.85);
+      color: rgba(253, 224, 71, 0.88);
     }
 
     /* Full-Screen Transparent Frosted Page */
@@ -838,10 +853,10 @@ function ensureStyles(): void {
       flex-direction: column;
       width: 100%;
       height: 100dvh;
-      background: rgba(9, 9, 13, 0.88);
+      background: rgba(5, 11, 18, 0.92);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      color: #f4f4f5;
+      color: #f8fafc;
       overflow: hidden;
       contain: layout style;
     }
@@ -1314,6 +1329,10 @@ function recordVideoHistory(entry: HubFileEntry | null | undefined, positionSec 
 
 function openSection(section: HubSectionId): void {
   ensureStyles();
+  if (section === 'clock') {
+    openClockModal();
+    return;
+  }
   if (section === 'private' && appState) {
     if (appState.gestureLockEnabled && !appState.isSecurityUnlocked) {
       appState.requestUnlockFolder('Private Vault', 'Draw your finger gesture to access private folders & media', () => {
@@ -1479,6 +1498,8 @@ function getSectionSubheader(section: HubSectionId, count: number): string {
       return count > 0 ? `Created Playlists · ${count}` : 'Created Playlists';
     case 'private':
       return count > 0 ? `Private Vault · ${count}` : 'Private Vault';
+    case 'clock':
+      return count > 0 ? `Clock Songs · ${count}` : 'Clock & Music Alarms';
   }
 }
 
@@ -2886,12 +2907,48 @@ export function initNexusQuickHub(): void {
     showToast: (msg: string) => appState?.showToast(msg),
   });
 
+  initNexusClock({
+    getAudioEntries: () => appState?.audioEntries || [],
+    getTrackMetaMap: () => appState?.trackMetaMap || {},
+    getPlaybackInfo: () => {
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      if (ac?.getPlaybackInfo) return ac.getPlaybackInfo();
+      return { currentTrackId: null, isPlaying: false, title: '', artist: '' };
+    },
+    playAudioTrack: (id: string, queueIds?: string[]) => {
+      appState?.playAudioTrack(id, queueIds);
+    },
+    togglePlayPause: () => {
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      ac?.togglePlayPause?.();
+    },
+    pauseAudio: () => {
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      ac?.pauseAudio?.();
+    },
+    prevTrack: () => {
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      ac?.prevTrack?.();
+    },
+    nextTrack: () => {
+      const ac = (window as any).__NEXUS_AUDIO_PLAYER_CONTROLS__;
+      ac?.nextTrack?.();
+    },
+    setWorkspace: (ws: string) => appState?.setWorkspace(ws),
+    showToast: (msg: string) => appState?.showToast(msg),
+    onClockStateChange: () => refreshAllUI(),
+  });
+
   (window as any).__NEXUS_HUB__ = {
     syncAppState,
     syncDeControls,
     syncEdControls,
     mountTileGrid,
     mountMostPlayedPanel,
+    mountHeaderClock,
+    openClockModal,
+    openFullClockScreen,
+    addSongsToClock,
     openLineColorModal,
     openLetterColorModal,
     openDataSaverModal: () => openDataSaverModal((msg) => appState?.showToast(msg)),

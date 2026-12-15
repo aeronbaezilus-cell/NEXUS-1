@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import zlib from 'zlib';
@@ -22,8 +23,47 @@ import { handleAiAnalyze, handleAiStatus } from './server/aiAnalyst.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
+
+function parseCliFlag(argv: string[], flag: string): string {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === flag && i + 1 < argv.length) {
+      return String(argv[i + 1] || '').trim();
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      return arg.slice(flag.length + 1).trim();
+    }
+  }
+  return '';
+}
+
+function resolveServerPort(): number {
+  const cliPort = Number(parseCliFlag(process.argv.slice(2), '--port'));
+  if (Number.isInteger(cliPort) && cliPort > 0 && cliPort <= 65535) {
+    return cliPort;
+  }
+  const rawEnvPort = String(process.env.PORT || '').trim();
+  const envPort = Number(rawEnvPort);
+  const nginxPort = String(process.env.NGINX_PORT || '').trim();
+  const fallbackPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+  if (!IS_PROD && rawEnvPort && nginxPort && rawEnvPort === nginxPort) {
+    return fallbackPort;
+  }
+  if (Number.isInteger(envPort) && envPort > 0 && envPort <= 65535) {
+    return envPort;
+  }
+  return fallbackPort;
+}
+
+function resolveServerHost(): string {
+  const cliHost = parseCliFlag(process.argv.slice(2), '--host');
+  if (cliHost) return cliHost;
+  return String(process.env.HOST || '').trim() || '0.0.0.0';
+}
+
+const PORT = resolveServerPort();
+const HOST = resolveServerHost();
 const compressedFfmpegCache = new Map<string, Buffer>();
 
 function resolvePublicFile(relPath: string): string | null {
@@ -356,17 +396,71 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`NEXUS #1 server listening on http://0.0.0.0:${PORT}`);
+  const httpServer = http.createServer(app);
+  let viteServer: { middlewares: express.RequestHandler; close: () => Promise<void> } | null = null;
+  let shuttingDown = false;
+  let listenRetries = 0;
+
+  const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceTimer = setTimeout(() => {
+      process.exit(0);
+    }, 2000);
+    forceTimer.unref();
+
+    Promise.resolve(viteServer?.close())
+      .catch(() => {})
+      .finally(() => {
+        if (httpServer.listening) {
+          httpServer.close(() => {
+            clearTimeout(forceTimer);
+            process.exit(0);
+          });
+        } else {
+          clearTimeout(forceTimer);
+          process.exit(0);
+        }
+      });
+  };
+
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+
+  httpServer.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE' && !shuttingDown && listenRetries < 8) {
+      listenRetries += 1;
+      console.warn(`Port ${PORT} busy, retrying listen (${listenRetries}/8)...`);
+      setTimeout(() => {
+        if (!shuttingDown) {
+          httpServer.listen(PORT, HOST);
+        }
+      }, 300);
+      return;
+    }
+    console.error('HTTP server failed to start:', err);
+    process.exit(1);
+  });
+
+  httpServer.listen(PORT, HOST, () => {
+    console.log(`NEXUS #1 server listening on http://${HOST}:${PORT}`);
     if (!IS_PROD) {
       void (async () => {
         try {
           const { createServer: createViteServer } = await import('vite');
+          const disableHmr = process.env.DISABLE_HMR === 'true';
           const vite = await createViteServer({
-            server: { middlewareMode: true },
+            server: {
+              middlewareMode: true,
+              ...(disableHmr ? { hmr: false, ws: false } : { hmr: { server: httpServer } }),
+            },
             appType: 'spa',
           });
+          viteServer = vite;
           viteMiddleware = vite.middlewares;
+          if (shuttingDown) {
+            await vite.close().catch(() => {});
+          }
         } catch (err) {
           console.error('Vite dev middleware initialization failed:', err);
         }

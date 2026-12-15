@@ -442,31 +442,42 @@ function ensureMostPlayedStyles(): void {
       gap: 12px;
       min-height: 64px;
       padding: 8px 10px;
-      border-radius: 14px;
-      border: 1px solid transparent;
+      border-radius: 0;
+      border-bottom: 1px solid var(--nexus-line-soft, rgba(34, 211, 238, 0.14));
       background: transparent;
       cursor: pointer;
       text-align: left;
       color: inherit;
       width: 100%;
-      transition: background-color 140ms ease, border-color 140ms ease;
+      transition: background-color 140ms ease;
     }
     .nmp-row:hover {
-      background: rgba(255, 255, 255, 0.055);
-      border-color: var(--nexus-line-mid, rgba(255, 255, 255, 0.09));
+      background: rgba(34, 211, 238, 0.08);
+    }
+    .nmp-thumb-wrap {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 7px rgba(56, 246, 255, 0.38));
     }
     .nmp-thumb {
-      width: 46px;
-      height: 46px;
-      border-radius: 11px;
-      border: 1px solid var(--nexus-line-mid, rgba(255, 255, 255, 0.12));
-      background: rgba(255, 255, 255, 0.05);
+      width: 100%;
+      height: 100%;
+      clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+      background: #06111c;
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-shrink: 0;
-      color: rgba(228, 228, 231, 0.9);
+      color: rgba(103, 232, 249, 0.85);
+    }
+    .nmp-thumb-svg {
+      pointer-events: none;
+      position: absolute;
+      inset: -5px;
+      width: 58px;
+      height: 58px;
     }
     .nmp-thumb img {
       width: 100%;
@@ -878,6 +889,8 @@ export function renderMostPlayedView(
       row.type = 'button';
       row.className = 'nmp-row';
 
+      const thumbWrap = document.createElement('div');
+      thumbWrap.className = 'nmp-thumb-wrap';
       const thumb = document.createElement('div');
       thumb.className = 'nmp-thumb';
       if (item.coverUrl) {
@@ -889,7 +902,30 @@ export function renderMostPlayedView(
       } else {
         thumb.appendChild(makeSvg(item.kind === 'video' ? 'video' : 'music', 20));
       }
-      row.appendChild(thumb);
+      thumbWrap.appendChild(thumb);
+      const bezelSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      bezelSvg.setAttribute('aria-hidden', 'true');
+      bezelSvg.setAttribute('viewBox', '0 0 60 60');
+      bezelSvg.setAttribute('fill', 'none');
+      bezelSvg.setAttribute('class', 'nmp-thumb-svg');
+      for (const [d, stroke, sw, op, cap] of [
+        ['M15 6 H45 L54 15 V45 L45 54 H15 L6 45 V15 Z', '#38f6ff', '1.3', '0.95', 'round'],
+        ['M2.5 27 V14.5 L14.5 2.5 H32', '#7cfaff', '3.1', '1', 'round'],
+        ['M32 2.5 L34.5 4.2 H45.5 L55.8 14.5 V22', '#38f6ff', '1.75', '1', 'round'],
+        ['M57.5 33 V45.5 L45.5 57.5 H28', '#7cfaff', '3.1', '1', 'round'],
+        ['M28 57.5 L25.5 55.8 H14.5 L4.2 45.5 V38', '#38f6ff', '1.75', '1', 'round'],
+        ['M57.5 23.5 V28.5', '#38f6ff', '2', '1', 'round'],
+      ]) {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', d);
+        p.setAttribute('stroke', stroke);
+        p.setAttribute('stroke-width', sw);
+        p.setAttribute('opacity', op);
+        p.setAttribute('stroke-linecap', cap);
+        bezelSvg.appendChild(p);
+      }
+      thumbWrap.appendChild(bezelSvg);
+      row.appendChild(thumbWrap);
 
       const meta = document.createElement('div');
       meta.className = 'nmp-meta';
