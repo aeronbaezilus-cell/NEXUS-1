@@ -12,6 +12,13 @@ import {
 } from './nexusMostPlayed';
 import { initLineTheme, openLineColorModal } from './nexusLineTheme';
 import { initLetterTheme, openLetterColorModal } from './nexusTextTheme';
+import {
+  applyDiyPreset,
+  getDiyTheme,
+  initDiyTheme,
+  openDiyThemeModal,
+  resetDefaultTheme,
+} from './nexusDiyTheme';
 import { openVideoToMp3Modal } from './nexusVideoToMp3';
 import { openDataSaverModal } from './nexusDataSaver';
 import { initNexusFileOpener, requestSetAsMainOpener } from './nexusFileOpener';
@@ -138,6 +145,7 @@ export interface HubAppSnapshot {
   injectAndOpenEntry?: (entry: HubFileEntry) => void;
   onExportStandaloneHtml?: () => void;
   openFolderPicker?: () => void;
+  addAllVideos?: () => void;
   showToast: (msg: string) => void;
 }
 
@@ -1576,6 +1584,25 @@ function renderModal(): void {
   }
 
   if (activeModalSection === 'video') {
+    const addAllBtn = document.createElement('button');
+    addAllBtn.type = 'button';
+    addAllBtn.className = 'nh-collapse-btn';
+    addAllBtn.setAttribute('aria-label', 'Add All Videos');
+    addAllBtn.title = 'Add All Videos from Phone or Folder';
+    addAllBtn.style.minHeight = '36px';
+    addAllBtn.style.padding = '0 10px';
+    addAllBtn.style.borderColor = 'rgba(250, 204, 21, 0.45)';
+    addAllBtn.style.color = '#fde047';
+    addAllBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M12 10v6"/><path d="m9 13 3-3 3 3"/></svg><span>Add All</span>`;
+    addAllBtn.addEventListener('click', () => {
+      if (appState?.addAllVideos) {
+        appState.addAllVideos();
+      } else {
+        triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true);
+      }
+    });
+    headActions.appendChild(addAllBtn);
+
     const mp3HdrBtn = document.createElement('button');
     mp3HdrBtn.type = 'button';
     mp3HdrBtn.className = 'nh-collapse-btn';
@@ -1591,7 +1618,7 @@ function renderModal(): void {
     addBtn.type = 'button';
     addBtn.className = 'nh-icon-btn';
     addBtn.setAttribute('aria-label', 'Add Video');
-    addBtn.title = 'Add Video';
+    addBtn.title = 'Pick Individual Videos';
     addBtn.appendChild(svgIcon('plus-circle', 21));
     addBtn.addEventListener('click', () =>
       triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true)
@@ -1815,17 +1842,38 @@ function renderModalBodyInto(body: HTMLElement): void {
       );
     }
     if (videos.length === 0) {
-      body.appendChild(
-        createEmptyState(
-          'video',
-          modalSubFilter === 'favorites' ? 'No favorite videos yet' : 'No videos found',
-          modalSubFilter === 'favorites'
-            ? 'Tap the heart on any video to keep it in your Favorites.'
-            : 'Upload local MP4 or MKV videos (including x265 & EAC3) to watch them here.',
-          'Add Video',
-          () => triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true)
-        )
+      const isFavFilter = modalSubFilter === 'favorites';
+      const emptyEl = createEmptyState(
+        'video',
+        isFavFilter ? 'No favorite videos yet' : 'No videos found',
+        isFavFilter
+          ? 'Tap the heart on any video to keep it in your Favorites.'
+          : 'Import every video from your phone or folder in one tap, or pick specific video files.',
+        isFavFilter ? 'Add Video' : 'Add All Videos',
+        () => {
+          if (!isFavFilter && appState?.addAllVideos) {
+            appState.addAllVideos();
+          } else {
+            triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true);
+          }
+        }
       );
+      if (!isFavFilter) {
+        const card = emptyEl.querySelector('.nh-empty-card');
+        if (card) {
+          const pickBtn = document.createElement('button');
+          pickBtn.type = 'button';
+          pickBtn.className = 'nh-collapse-btn';
+          pickBtn.style.minHeight = '36px';
+          pickBtn.style.padding = '0 14px';
+          pickBtn.textContent = 'Pick Individual Videos';
+          pickBtn.addEventListener('click', () =>
+            triggerHiddenUpload('', 'video/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.srt,.vtt,.ass,.ssa', true)
+          );
+          card.appendChild(pickBtn);
+        }
+      }
+      body.appendChild(emptyEl);
       return;
     }
 
@@ -2791,6 +2839,7 @@ export function initNexusQuickHub(): void {
   if (typeof window === 'undefined') return;
   initLineTheme();
   initLetterTheme();
+  initDiyTheme();
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && activeModalSection) {
       closeModal();
@@ -2951,6 +3000,21 @@ export function initNexusQuickHub(): void {
     addSongsToClock,
     openLineColorModal,
     openLetterColorModal,
+    openDiyThemeModal: () => openDiyThemeModal({ onToast: (msg) => appState?.showToast(msg) }),
+    applyDiyPreset: (id: string) => {
+      const cfg = applyDiyPreset(id);
+      appState?.showToast(`Theme: ${cfg.label}`);
+      return cfg;
+    },
+    resetDefaultTheme: () => {
+      const cfg = resetDefaultTheme();
+      appState?.showToast('Restored Original Default player theme');
+      return cfg;
+    },
+    getDiyTheme,
+    mountDiyThemeLabel: (el: HTMLElement | null) => {
+      if (el) el.textContent = getDiyTheme().label;
+    },
     openDataSaverModal: () => openDataSaverModal((msg) => appState?.showToast(msg)),
     openPcWorkflowModal: (opts?: any) =>
       openPcWorkflowModal({

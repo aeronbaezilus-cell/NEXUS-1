@@ -44,6 +44,64 @@ export function getNativeMediaPlugin(): MediaNotificationPluginLike | null {
   return cap.Plugins.MediaNotification;
 }
 
+function resolveAbsoluteCoverFallback(): string {
+  if (typeof window !== 'undefined' && window.location && window.location.href) {
+    try {
+      return new URL('./batman-cover.jpg', window.location.href).href;
+    } catch {
+      // fallback below
+    }
+  }
+  return './batman-cover.jpg';
+}
+
+const blobArtworkCache = new Map<string, string>();
+
+async function compressArtworkSrcToDataUrl(src: string): Promise<string | null> {
+  if (!src || src.startsWith('data:')) return src || null;
+  const cached = blobArtworkCache.get(src);
+  if (cached) return cached;
+  if (typeof document === 'undefined') return null;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () =>
+        el.naturalWidth > 0 && el.naturalHeight > 0
+          ? resolve(el)
+          : reject(new Error('Empty artwork image'));
+      el.onerror = () => reject(new Error('Artwork decode failed'));
+      el.src = src;
+    });
+    const encodeAt = (size: number, qualities: number[]): string | null => {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const scale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+      const drawW = img.naturalWidth * scale;
+      const drawH = img.naturalHeight * scale;
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, (size - drawW) / 2, (size - drawH) / 2, drawW, drawH);
+      let out: string | null = null;
+      for (const q of qualities) {
+        out = canvas.toDataURL('image/jpeg', q);
+        if (out && out.length <= 125000) return out;
+      }
+      return out;
+    };
+    let dataUrl = encodeAt(512, [0.85, 0.72, 0.58]);
+    if (dataUrl && dataUrl.length > 125000) dataUrl = encodeAt(384, [0.76, 0.62]);
+    if (dataUrl && dataUrl.length > 125000) dataUrl = encodeAt(256, [0.72]);
+    if (dataUrl) blobArtworkCache.set(src, dataUrl);
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
 export async function getDefaultBatmanCoverDataUrl(): Promise<string | null> {
   if (cachedCoverDataUrl) return cachedCoverDataUrl;
   if (typeof document === 'undefined') return null;
@@ -51,12 +109,13 @@ export async function getDefaultBatmanCoverDataUrl(): Promise<string | null> {
 
   coverLoadPromise = (async () => {
     try {
+      const fallbackUrl = resolveAbsoluteCoverFallback();
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const el = new Image();
         el.crossOrigin = 'anonymous';
         el.onload = () => resolve(el);
         el.onerror = () => reject(new Error('Cover load failed'));
-        el.src = './batman-cover.jpg';
+        el.src = fallbackUrl;
       });
       const size = 512;
       const canvas = document.createElement('canvas');
@@ -70,7 +129,7 @@ export async function getDefaultBatmanCoverDataUrl(): Promise<string | null> {
       ctx.fillStyle = '#09090b';
       ctx.fillRect(0, 0, size, size);
       ctx.drawImage(img, (size - drawW) / 2, (size - drawH) / 2, drawW, drawH);
-      cachedCoverDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      cachedCoverDataUrl = canvas.toDataURL('image/jpeg', 0.84);
       return cachedCoverDataUrl;
     } catch {
       return null;
@@ -87,7 +146,9 @@ export function preloadDefaultBatmanCover(): void {
 }
 
 export function setupMediaSessionSync(meta: MediaSessionSyncMeta) {
-  const artworkSrc = meta.artworkUrl || cachedCoverDataUrl || './batman-cover.jpg';
+  const cachedBlobArt = meta.artworkUrl ? blobArtworkCache.get(meta.artworkUrl) : undefined;
+  const artworkSrc =
+    cachedBlobArt || meta.artworkUrl || cachedCoverDataUrl || resolveAbsoluteCoverFallback();
   const duration = Number.isFinite(meta.duration) && (meta.duration || 0) > 0 ? meta.duration! : 0;
   const position =
     duration > 0
@@ -96,7 +157,8 @@ export function setupMediaSessionSync(meta: MediaSessionSyncMeta) {
   const rate = meta.playbackRate && meta.playbackRate > 0 ? meta.playbackRate : 1;
   const isPlaying = meta.paused === false;
 
-  if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+  const pushWebMetadata = (src: string) => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: meta.title || 'NEXUS #1',
@@ -104,12 +166,20 @@ export function setupMediaSessionSync(meta: MediaSessionSyncMeta) {
         album: meta.album || 'NEXUS #1',
         artwork: [
           {
-            src: artworkSrc,
+            src,
             sizes: '512x512',
-            type: artworkSrc.startsWith('data:image/png') ? 'image/png' : 'image/jpeg',
+            type: src.startsWith('data:image/png') ? 'image/png' : 'image/jpeg',
           },
         ],
       });
+    } catch {
+      // MediaMetadata optional
+    }
+  };
+
+  if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+    try {
+      pushWebMetadata(artworkSrc);
       navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
 
       if (typeof navigator.mediaSession.setPositionState === 'function' && duration > 0) {
@@ -169,34 +239,42 @@ export function setupMediaSessionSync(meta: MediaSessionSyncMeta) {
   }
 
   const native = getNativeMediaPlugin();
-  if (native?.updateMedia) {
-    const pushNative = (artB64?: string | null) => {
-      void native
-        .updateMedia?.({
-          title: meta.title || 'NEXUS #1',
-          artist: meta.artist || '<unknown>',
-          album: meta.album || 'NEXUS #1',
-          isPlaying,
-          isFavorite: Boolean(meta.isFavorite),
-          durationMs: Math.round(duration * 1000),
-          positionMs: Math.round(position * 1000),
-          playbackRate: rate,
-          artworkBase64: artB64 || undefined,
-          preferHardwareDecoder: true,
-          isVideo: Boolean(meta.isVideo),
-        })
-        .catch(() => {});
-    };
+  const pushNative = (artB64?: string | null) => {
+    if (!native?.updateMedia) return;
+    void native
+      .updateMedia({
+        title: meta.title || 'NEXUS #1',
+        artist: meta.artist || '<unknown>',
+        album: meta.album || 'NEXUS #1',
+        isPlaying,
+        isFavorite: Boolean(meta.isFavorite),
+        durationMs: Math.round(duration * 1000),
+        positionMs: Math.round(position * 1000),
+        playbackRate: rate,
+        artworkBase64: artB64 || undefined,
+        preferHardwareDecoder: true,
+        isVideo: Boolean(meta.isVideo),
+      })
+      .catch(() => {});
+  };
 
-    if (artworkSrc.startsWith('data:')) {
-      pushNative(artworkSrc);
-    } else {
-      pushNative(cachedCoverDataUrl);
-      if (!cachedCoverDataUrl) {
-        void getDefaultBatmanCoverDataUrl().then((b64) => {
-          if (b64) pushNative(b64);
-        });
+  if (artworkSrc.startsWith('data:')) {
+    pushNative(artworkSrc);
+  } else if (meta.artworkUrl && meta.artworkUrl.startsWith('blob:')) {
+    void compressArtworkSrcToDataUrl(meta.artworkUrl).then((b64) => {
+      if (b64) {
+        pushWebMetadata(b64);
+        pushNative(b64);
+      } else {
+        pushNative(cachedCoverDataUrl);
       }
+    });
+  } else {
+    pushNative(cachedCoverDataUrl);
+    if (!cachedCoverDataUrl) {
+      void getDefaultBatmanCoverDataUrl().then((b64) => {
+        if (b64) pushNative(b64);
+      });
     }
   }
 }
