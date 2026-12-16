@@ -334,6 +334,9 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Base64;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class MediaNotificationService extends Service {
     public static final String CHANNEL_ID = "nexus_media_playback";
@@ -351,6 +354,21 @@ public class MediaNotificationService extends Service {
 
     public static volatile boolean isServiceForeground = false;
     private static volatile String pendingArtworkBase64 = null;
+    private static final AtomicLong artworkSeq = new AtomicLong(0L);
+    private static final ConcurrentHashMap<Long, String> artworkQueue = new ConcurrentHashMap<>();
+
+    public static long enqueuePendingArtwork(String artworkBase64) {
+        pendingArtworkBase64 = artworkBase64;
+        if (artworkBase64 == null || artworkBase64.isEmpty()) {
+            return -1L;
+        }
+        long id = artworkSeq.incrementAndGet();
+        if (artworkQueue.size() > 8) {
+            artworkQueue.clear();
+        }
+        artworkQueue.put(id, artworkBase64);
+        return id;
+    }
 
     public static void setPendingArtwork(String artworkBase64) {
         pendingArtworkBase64 = artworkBase64;
@@ -361,7 +379,7 @@ public class MediaNotificationService extends Service {
     private PowerManager.WakeLock playbackWakeLock;
     private Bitmap defaultCoverBitmap;
     private Bitmap currentArtBitmap;
-    private String lastArtHash = "";
+    private String lastArtDataUrl = null;
 
     private String currentTitle = "NEXUS #1";
     private String currentArtist = "<unknown>";
@@ -475,11 +493,10 @@ public class MediaNotificationService extends Service {
 
     private Bitmap decodeArtwork(String base64OrDataUrl) {
         if (base64OrDataUrl == null || base64OrDataUrl.isEmpty()) {
-            lastArtHash = "";
+            lastArtDataUrl = null;
             return defaultCoverBitmap;
         }
-        String hash = base64OrDataUrl.length() + ":" + base64OrDataUrl.substring(Math.max(0, base64OrDataUrl.length() - 48));
-        if (hash.equals(lastArtHash) && currentArtBitmap != null && !currentArtBitmap.isRecycled()) {
+        if (Objects.equals(lastArtDataUrl, base64OrDataUrl) && currentArtBitmap != null && !currentArtBitmap.isRecycled()) {
             return currentArtBitmap;
         }
         try {
@@ -488,12 +505,12 @@ public class MediaNotificationService extends Service {
             if (clean.startsWith("data:") && commaIdx > 0) {
                 clean = clean.substring(commaIdx + 1);
             }
-            byte[] bytes = Base64.decode(clean, Base64.DEFAULT);
+            byte[] bytes = Base64.decode(clean.trim(), Base64.DEFAULT);
             Bitmap decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
             if (decoded != null) {
                 Bitmap sq = cropSquareBitmap(decoded, 512);
                 if (sq != decoded && !decoded.isRecycled()) decoded.recycle();
-                lastArtHash = hash;
+                lastArtDataUrl = base64OrDataUrl;
                 return sq;
             }
         } catch (Throwable ignored) {}
@@ -558,7 +575,11 @@ public class MediaNotificationService extends Service {
             currentPositionMs = Math.max(0L, intent.getLongExtra("positionMs", 0L));
             currentRate = intent.getFloatExtra("playbackRate", 1.0f);
 
-            String art = pendingArtworkBase64;
+            long artToken = intent.getLongExtra("artToken", -1L);
+            String art = artToken > 0L ? artworkQueue.remove(artToken) : null;
+            if (art == null && intent.getBooleanExtra("hasPendingArt", false)) {
+                art = pendingArtworkBase64;
+            }
             if (art == null && intent.hasExtra("artworkBase64")) {
                 art = intent.getStringExtra("artworkBase64");
             }
@@ -963,7 +984,8 @@ public class MediaNotificationPlugin extends Plugin {
         i.putExtra("positionMs", pos != null ? pos.longValue() : 0L);
         i.putExtra("playbackRate", rate != null ? rate.floatValue() : 1.0f);
         String art = call.getString("artworkBase64", null);
-        MediaNotificationService.setPendingArtwork(art);
+        long artToken = MediaNotificationService.enqueuePendingArtwork(art);
+        i.putExtra("artToken", artToken);
         i.putExtra("hasPendingArt", art != null && !art.isEmpty());
         try {
             if (MediaNotificationService.isServiceForeground) {
@@ -1185,6 +1207,7 @@ import java.util.regex.Pattern;
     name = "InternalStorage",
     permissions = {
         @Permission(alias = "audio", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
+        @Permission(alias = "video", strings = { Manifest.permission.READ_MEDIA_VIDEO }),
         @Permission(alias = "images", strings = { Manifest.permission.READ_MEDIA_IMAGES }),
         @Permission(
             alias = "legacy",
@@ -1244,6 +1267,19 @@ public class InternalStoragePlugin extends Plugin {
             == PackageManager.PERMISSION_GRANTED;
     }
 
+    private boolean hasVideoPermission() {
+        if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
+            return true;
+        }
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= 33) {
+            return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_VIDEO)
+                == PackageManager.PERMISSION_GRANTED;
+        }
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE)
+            == PackageManager.PERMISSION_GRANTED;
+    }
+
     private boolean hasAllFilesPermission() {
         if (Build.VERSION.SDK_INT >= 30) {
             return Environment.isExternalStorageManager();
@@ -1270,6 +1306,7 @@ public class InternalStoragePlugin extends Plugin {
     private JSObject buildPermissionStatus() {
         JSObject res = new JSObject();
         res.put("granted", hasBasicAudioPermission());
+        res.put("videoGranted", hasVideoPermission());
         res.put("allFilesGranted", hasAllFilesPermission());
         res.put("overlayGranted", Settings.canDrawOverlays(getContext()));
         res.put("sdkInt", Build.VERSION.SDK_INT);
@@ -1288,7 +1325,7 @@ public class InternalStoragePlugin extends Plugin {
         } else if (!hasBasicAudioPermission()) {
             pendingOpenAllFilesOnResult = true;
             if (Build.VERSION.SDK_INT >= 33) {
-                requestPermissionForAliases(new String[] { "audio", "images" }, call, "onStoragePermsResult");
+                requestPermissionForAliases(new String[] { "audio", "images", "video" }, call, "onStoragePermsResult");
             } else {
                 requestPermissionForAlias("legacy", call, "onStoragePermsResult");
             }
@@ -1298,12 +1335,34 @@ public class InternalStoragePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void requestVideoPermissions(PluginCall call) {
+        boolean openAllFiles = Boolean.TRUE.equals(call.getBoolean("openAllFilesSettings", false));
+        pendingOpenAllFilesOnResult = openAllFiles;
+        if (!hasVideoPermission() || !hasBasicAudioPermission()) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                requestPermissionForAliases(new String[] { "audio", "images", "video" }, call, "onStoragePermsResult");
+            } else {
+                requestPermissionForAlias("legacy", call, "onStoragePermsResult");
+            }
+            return;
+        }
+        if (openAllFiles && Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+            launchAllFilesSettings();
+        }
+        call.resolve(buildPermissionStatus());
+    }
+
+    @PluginMethod
     public void requestAllStoragePermissions(PluginCall call) {
         boolean openAllFiles = Boolean.TRUE.equals(call.getBoolean("openAllFilesSettings", true));
+        boolean includeVideos = Boolean.TRUE.equals(call.getBoolean("includeVideos", false));
         pendingOpenAllFilesOnResult = openAllFiles;
-        if (!hasBasicAudioPermission()) {
+        if (!hasBasicAudioPermission() || (includeVideos && !hasVideoPermission())) {
             if (Build.VERSION.SDK_INT >= 33) {
-                requestPermissionForAliases(new String[] { "audio", "images" }, call, "onStoragePermsResult");
+                String[] aliases = includeVideos
+                    ? new String[] { "audio", "images", "video" }
+                    : new String[] { "audio", "images" };
+                requestPermissionForAliases(aliases, call, "onStoragePermsResult");
             } else {
                 requestPermissionForAlias("legacy", call, "onStoragePermsResult");
             }
@@ -1554,7 +1613,7 @@ public class InternalStoragePlugin extends Plugin {
         final boolean includeVideos = Boolean.TRUE.equals(call.getBoolean("includeVideos", false));
         final boolean includeAllFiles = Boolean.TRUE.equals(call.getBoolean("includeAllFiles", true));
         SCAN_EXEC.execute(() -> {
-            boolean permitted = hasBasicAudioPermission();
+            boolean permitted = hasBasicAudioPermission() || (includeVideos && hasVideoPermission());
             if (!permitted) {
                 JSObject denied = new JSObject();
                 denied.put("rootName", "Internal Storage");
