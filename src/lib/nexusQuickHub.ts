@@ -13,11 +13,13 @@ import {
 import { initLineTheme, openLineColorModal } from './nexusLineTheme';
 import { initLetterTheme, openLetterColorModal } from './nexusTextTheme';
 import {
+  ACCENT_SWATCHES,
   applyDiyPreset,
   getDiyTheme,
   initDiyTheme,
   openDiyThemeModal,
   resetDefaultTheme,
+  setDiyAccentColor,
 } from './nexusDiyTheme';
 import { openVideoToMp3Modal } from './nexusVideoToMp3';
 import { openDataSaverModal } from './nexusDataSaver';
@@ -764,8 +766,8 @@ function ensureStyles(): void {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      min-height: 32px;
-      padding: 0 8px;
+      min-height: 36px;
+      padding: 0 10px;
       border-radius: 10px;
       border: 1px solid var(--nexus-line-soft, rgba(34, 211, 238, 0.28));
       background: rgba(8, 22, 34, 0.72);
@@ -775,12 +777,17 @@ function ensureStyles(): void {
       white-space: nowrap;
       flex-shrink: 0;
       cursor: pointer;
-      transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 90ms cubic-bezier(0.16, 1, 0.3, 1), border-color 90ms, transform 75ms;
     }
     .nh-collapse-btn:hover {
       background: rgba(14, 36, 54, 0.88);
       border-color: var(--nexus-line-strong, rgba(250, 204, 21, 0.65));
       color: #fde047;
+    }
+    .nh-collapse-btn:active {
+      transform: scale(0.95);
     }
     .nh-grid {
       display: grid;
@@ -807,17 +814,18 @@ function ensureStyles(): void {
       cursor: pointer;
       user-select: none;
       touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       contain: layout style;
-      transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1),
-        border-color 120ms cubic-bezier(0.16, 1, 0.3, 1),
-        transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background-color 90ms cubic-bezier(0.16, 1, 0.3, 1),
+        border-color 90ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 75ms cubic-bezier(0.16, 1, 0.3, 1);
     }
     .nh-tile:hover {
       background: linear-gradient(145deg, rgba(16, 36, 52, 0.92), rgba(8, 18, 28, 0.95));
       border-color: var(--nexus-line-strong, rgba(250, 204, 21, 0.68));
     }
     .nh-tile:active {
-      transform: scale(0.96);
+      transform: scale(0.95);
     }
     .nh-tile:focus-visible, .nh-btn:focus-visible, .nh-icon-btn:focus-visible, .nh-back-btn:focus-visible, .nh-empty-cta:focus-visible, .nh-seg-btn:focus-visible {
       outline: 2px solid rgba(250, 204, 21, 0.72);
@@ -861,12 +869,11 @@ function ensureStyles(): void {
       flex-direction: column;
       width: 100%;
       height: 100dvh;
-      background: rgba(5, 11, 18, 0.92);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background: rgba(5, 11, 18, 0.96);
       color: #f8fafc;
       overflow: hidden;
       contain: layout style;
+      transform: translateZ(0);
     }
     .nh-page-head {
       display: flex;
@@ -894,19 +901,24 @@ function ensureStyles(): void {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 36px;
-      height: 36px;
+      width: 44px;
+      height: 44px;
       border-radius: 9999px;
       border: 1px solid var(--nexus-line-soft, rgba(255, 255, 255, 0.08));
       background: rgba(255, 255, 255, 0.05);
       color: #f4f4f5;
       cursor: pointer;
       flex-shrink: 0;
-      transition: background-color 140ms, border-color 140ms;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 90ms, border-color 90ms, transform 75ms;
     }
     .nh-back-btn:hover {
       background: rgba(255, 255, 255, 0.11);
       border-color: var(--nexus-line-strong, rgba(255, 255, 255, 0.18));
+    }
+    .nh-back-btn:active {
+      transform: scale(0.94);
     }
     .nh-page-title {
       font-size: 18px;
@@ -1002,6 +1014,8 @@ function ensureStyles(): void {
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
     .nh-seg-btn[data-active="true"] {
       background: rgba(255, 255, 255, 0.14);
@@ -1012,7 +1026,7 @@ function ensureStyles(): void {
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 42px;
+      min-height: 44px;
       padding: 0 16px;
       border-radius: 12px;
       border: 1px solid var(--nexus-line-mid, rgba(255, 255, 255, 0.13));
@@ -1022,11 +1036,16 @@ function ensureStyles(): void {
       font-weight: 500;
       white-space: nowrap;
       cursor: pointer;
-      transition: background-color 140ms, border-color 140ms;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 90ms, border-color 90ms, transform 75ms;
     }
     .nh-btn:hover {
       background: rgba(255, 255, 255, 0.11);
       border-color: var(--nexus-line-strong, rgba(255, 255, 255, 0.24));
+    }
+    .nh-btn:active {
+      transform: scale(0.96);
     }
     .nh-btn-primary {
       background: rgba(255, 255, 255, 0.12);
@@ -1045,11 +1064,16 @@ function ensureStyles(): void {
       color: rgba(228, 228, 231, 0.88);
       cursor: pointer;
       flex-shrink: 0;
-      transition: background-color 140ms, color 140ms;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 90ms, color 90ms, transform 75ms;
     }
     .nh-icon-btn:hover {
       background: rgba(255, 255, 255, 0.08);
       color: #ffffff;
+    }
+    .nh-icon-btn:active {
+      transform: scale(0.93);
     }
     .nh-body {
       display: flex;
@@ -1065,8 +1089,8 @@ function ensureStyles(): void {
       border-bottom: 1px solid var(--nexus-line-soft, rgba(255, 255, 255, 0.06));
       border-radius: 12px;
       touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       contain: layout style;
-      transition: background-color 110ms;
     }
     .nh-row:hover {
       background: rgba(255, 255, 255, 0.05);
@@ -1084,6 +1108,11 @@ function ensureStyles(): void {
       cursor: pointer;
       padding: 4px 0;
       min-height: 44px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .nh-row-main:active {
+      opacity: 0.78;
     }
     .nh-row-thumb {
       display: flex;
@@ -1206,6 +1235,109 @@ function ensureStyles(): void {
       .nh-tile, .nh-collapse-btn, .nh-back-btn, .nh-btn, .nh-icon-btn, .nh-row, .nh-empty-cta {
         transition: none !important;
       }
+    }
+
+    /* High-Contrast OLED Black & Custom Accent Support */
+    html[data-nx-accent="custom"] .nh-collapse-btn:hover,
+    html[data-nx-accent="custom"] .nh-tile:hover {
+      border-color: rgba(var(--nx-c1-rgb, 249, 115, 22), 0.78);
+    }
+    html[data-nx-accent="custom"] .nh-collapse-btn:hover,
+    html[data-nx-accent="custom"] .nh-tile-count {
+      color: var(--nx-c1-hi, #fb923c);
+    }
+    html[data-nx-accent="custom"] .nh-icon-box {
+      border-color: rgba(var(--nx-c1-rgb, 249, 115, 22), 0.52);
+      background: rgba(var(--nx-c1-rgb, 249, 115, 22), 0.14);
+      color: var(--nx-c1-hi, #fb923c);
+    }
+    html[data-nx-accent="custom"] .nh-tile:focus-visible,
+    html[data-nx-accent="custom"] .nh-btn:focus-visible,
+    html[data-nx-accent="custom"] .nh-icon-btn:focus-visible,
+    html[data-nx-accent="custom"] .nh-back-btn:focus-visible,
+    html[data-nx-accent="custom"] .nh-empty-cta:focus-visible,
+    html[data-nx-accent="custom"] .nh-seg-btn:focus-visible {
+      outline-color: var(--nx-c1, #f97316);
+    }
+    html[data-nx-accent="custom"] .nh-seg-btn[data-active="true"],
+    html[data-nx-accent="custom"] .nh-btn-primary {
+      background: var(--nx-c1, #f97316);
+      border-color: var(--nx-c1-hi, #fb923c);
+      color: var(--nx-c1-contrast, #09090b);
+      font-weight: 700;
+    }
+
+    html[data-nx-bg="oled"] .nh-tile,
+    html[data-nx-bg="oled-hc"] .nh-tile {
+      background: #000000 !important;
+      border-color: var(--nexus-line-mid, rgba(255, 255, 255, 0.24));
+      border-radius: 14px;
+      clip-path: none;
+    }
+    html[data-nx-bg="oled-hc"] .nh-tile {
+      border-width: 1.5px;
+      border-color: rgba(255, 255, 255, 0.42);
+    }
+    html[data-nx-bg="oled"][data-nx-hud="on"] .nh-tile,
+    html[data-nx-bg="oled-hc"][data-nx-hud="on"] .nh-tile {
+      clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+      border-radius: 0;
+    }
+    html[data-nx-bg="oled"] .nh-icon-box,
+    html[data-nx-bg="oled-hc"] .nh-icon-box {
+      border-radius: 10px;
+      clip-path: none;
+    }
+    html[data-nx-bg="oled"][data-nx-hud="on"] .nh-icon-box,
+    html[data-nx-bg="oled-hc"][data-nx-hud="on"] .nh-icon-box {
+      clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+      border-radius: 0;
+    }
+    html[data-nx-bg="oled"] .nh-collapse-btn,
+    html[data-nx-bg="oled-hc"] .nh-collapse-btn,
+    html[data-nx-bg="oled"] .nh-page,
+    html[data-nx-bg="oled-hc"] .nh-page,
+    html[data-nx-bg="oled"] .nh-empty-card,
+    html[data-nx-bg="oled-hc"] .nh-empty-card,
+    html[data-nx-bg="oled"] .nh-form-box,
+    html[data-nx-bg="oled-hc"] .nh-form-box,
+    html[data-nx-bg="oled"] .nh-search-box,
+    html[data-nx-bg="oled-hc"] .nh-search-box,
+    html[data-nx-bg="oled"] .nh-input,
+    html[data-nx-bg="oled-hc"] .nh-input {
+      background: #000000 !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    html[data-nx-bg="oled"] .nh-page-head,
+    html[data-nx-bg="oled-hc"] .nh-page-head,
+    html[data-nx-bg="oled"] .nh-search-bar-wrap,
+    html[data-nx-bg="oled-hc"] .nh-search-bar-wrap {
+      background: #000000 !important;
+    }
+    html[data-nx-bg="oled-hc"] .nh-page-head,
+    html[data-nx-bg="oled-hc"] .nh-search-bar-wrap,
+    html[data-nx-bg="oled-hc"] .nh-search-box,
+    html[data-nx-bg="oled-hc"] .nh-row,
+    html[data-nx-bg="oled-hc"] .nh-empty-card,
+    html[data-nx-bg="oled-hc"] .nh-form-box,
+    html[data-nx-bg="oled-hc"] .nh-input,
+    html[data-nx-bg="oled-hc"] .nh-btn,
+    html[data-nx-bg="oled-hc"] .nh-back-btn,
+    html[data-nx-bg="oled-hc"] .nh-seg,
+    html[data-nx-bg="oled-hc"] .nh-collapse-btn {
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+    html[data-nx-bg="oled-hc"] .nh-header-title,
+    html[data-nx-bg="oled-hc"] .nh-subheader-label,
+    html[data-nx-bg="oled-hc"] .nh-row-sub,
+    html[data-nx-bg="oled-hc"] .nh-empty-sub,
+    html[data-nx-bg="oled-hc"] .nh-seg-btn {
+      color: #e4e4e7;
+    }
+    html[data-nx-bg="oled-hc"] .nh-tile-label,
+    html[data-nx-bg="oled-hc"] .nh-row-title {
+      color: #ffffff;
     }
   `;
   document.head.appendChild(style);
@@ -1382,7 +1514,6 @@ function triggerHiddenUpload(folderPath: string, accept: string, allowVideos: bo
   input.addEventListener('change', () => {
     if (input.files && input.files.length > 0 && appState) {
       appState.uploadToFolder(folderPath, input.files, { allowVideos });
-      appState.showToast(`Added ${input.files.length} file(s)${folderPath ? ` to ${folderPath}` : ''}`);
     }
     input.remove();
   });
@@ -3006,6 +3137,12 @@ export function initNexusQuickHub(): void {
       appState?.showToast(`Theme: ${cfg.label}`);
       return cfg;
     },
+    setDiyAccentColor: (hex: string) => {
+      const cfg = setDiyAccentColor(hex);
+      appState?.showToast(`Accent: ${cfg.primaryHex.toUpperCase()}`);
+      return cfg;
+    },
+    getAccentSwatches: () => ACCENT_SWATCHES,
     resetDefaultTheme: () => {
       const cfg = resetDefaultTheme();
       appState?.showToast('Restored Original Default player theme');

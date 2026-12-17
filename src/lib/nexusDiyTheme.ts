@@ -1,13 +1,13 @@
 /**
- * DIY Theme Studio & Original Default Reset Engine for NEXUS #1
+ * DIY Theme Studio, High-Contrast OLED Black & Accent Color Engine for NEXUS #1
  * Lets users switch between the Original clean player aesthetic ("Default"),
- * the Cyber-HUD NEXUS #1 preset, curated DIY themes, or mix-and-match custom
- * colors, logo styles, backdrops, and HUD frames in real time.
+ * High-Contrast OLED Black modes (#000000 AMOLED), Cyber-HUD NEXUS #1 presets,
+ * and live customizable accent colors across all player views, with 1-tap Reset Default.
  */
 
 export type DiyThemeMode = 'default' | 'cyber' | 'diy';
 export type DiyLogoStyle = 'orig' | 'cyber';
-export type DiyBackdropStyle = 'dark' | 'grid' | 'obsidian';
+export type DiyBackdropStyle = 'dark' | 'oled' | 'oled-hc' | 'grid' | 'obsidian';
 
 export interface DiyThemeConfig {
   mode: DiyThemeMode;
@@ -32,7 +32,25 @@ export interface DiyPreset {
   config: DiyThemeConfig;
 }
 
+export interface AccentSwatch {
+  name: string;
+  hex: string;
+  secondaryHex: string;
+  tertiaryHex: string;
+}
+
 const STORAGE_KEY = 'nexus_diy_theme_v1';
+
+export const ACCENT_SWATCHES: AccentSwatch[] = [
+  { name: 'Amber', hex: '#f97316', secondaryHex: '#a1a1aa', tertiaryHex: '#fb7185' },
+  { name: 'Solar Gold', hex: '#ffe600', secondaryHex: '#22d3ee', tertiaryHex: '#ff2a85' },
+  { name: 'Cyber Cyan', hex: '#22d3ee', secondaryHex: '#38bdf8', tertiaryHex: '#f43f5e' },
+  { name: 'Cobalt Blue', hex: '#3b82f6', secondaryHex: '#60a5fa', tertiaryHex: '#22d3ee' },
+  { name: 'Emerald', hex: '#34d399', secondaryHex: '#22d3ee', tertiaryHex: '#fde047' },
+  { name: 'Violet', hex: '#a855f7', secondaryHex: '#38bdf8', tertiaryHex: '#f43f5e' },
+  { name: 'Crimson', hex: '#f43f5e', secondaryHex: '#fbbf24', tertiaryHex: '#22d3ee' },
+  { name: 'Stark White', hex: '#ffffff', secondaryHex: '#e4e4e7', tertiaryHex: '#38bdf8' },
+];
 
 export const DEFAULT_DIY_THEME: DiyThemeConfig = {
   mode: 'default',
@@ -66,12 +84,74 @@ export const CYBER_HUD_PRESET: DiyThemeConfig = {
   hudSettings: true,
 };
 
+export const OLED_HC_PRESET: DiyThemeConfig = {
+  mode: 'diy',
+  presetId: 'oled-hc',
+  label: 'OLED High Contrast',
+  logoStyle: 'orig',
+  backdropStyle: 'oled-hc',
+  primaryHex: '#ffffff',
+  secondaryHex: '#e4e4e7',
+  tertiaryHex: '#38bdf8',
+  glowStrength: 0,
+  hudRows: false,
+  hudTabs: false,
+  hudConsole: false,
+  hudSettings: false,
+};
+
 export const DIY_PRESETS: DiyPreset[] = [
   {
     id: 'default',
     name: 'Original Default',
     desc: 'Classic clean dark player',
     config: { ...DEFAULT_DIY_THEME },
+  },
+  {
+    id: 'oled-hc',
+    name: 'OLED High Contrast',
+    desc: 'True #000000 + crisp white borders',
+    config: { ...OLED_HC_PRESET },
+  },
+  {
+    id: 'oled-pure',
+    name: 'OLED Pure Black',
+    desc: 'AMOLED #000000 + warm amber',
+    config: {
+      mode: 'diy',
+      presetId: 'oled-pure',
+      label: 'OLED Pure Black',
+      logoStyle: 'orig',
+      backdropStyle: 'oled',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#e4e4e7',
+      tertiaryHex: '#fb7185',
+      glowStrength: 0.35,
+      hudRows: false,
+      hudTabs: false,
+      hudConsole: false,
+      hudSettings: false,
+    },
+  },
+  {
+    id: 'oled-cobalt',
+    name: 'OLED Ice Cyan',
+    desc: 'AMOLED #000000 + crisp cyan contrast',
+    config: {
+      mode: 'diy',
+      presetId: 'oled-cobalt',
+      label: 'OLED Ice Cyan',
+      logoStyle: 'orig',
+      backdropStyle: 'oled-hc',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#e4e4e7',
+      tertiaryHex: '#f43f5e',
+      glowStrength: 0.4,
+      hudRows: false,
+      hudTabs: false,
+      hudConsole: false,
+      hudSettings: false,
+    },
   },
   {
     id: 'cyber',
@@ -139,26 +219,6 @@ export const DIY_PRESETS: DiyPreset[] = [
       hudSettings: true,
     },
   },
-  {
-    id: 'classic-hud-mix',
-    name: 'Clean + Song Rings',
-    desc: 'Original shell + Cyber song frames',
-    config: {
-      mode: 'diy',
-      presetId: 'classic-hud-mix',
-      label: 'Clean + Rings',
-      logoStyle: 'cyber',
-      backdropStyle: 'dark',
-      primaryHex: '#fb923c',
-      secondaryHex: '#22d3ee',
-      tertiaryHex: '#ff2a85',
-      glowStrength: 0.85,
-      hudRows: true,
-      hudTabs: false,
-      hudConsole: false,
-      hudSettings: false,
-    },
-  },
 ];
 
 let currentConfig: DiyThemeConfig = loadDiyTheme();
@@ -199,9 +259,16 @@ function mixHex(hexA: string, hexB: string, ratioB: number): string {
 }
 
 function contrastTextFor(hex: string): string {
-  const [r, g, b] = hexToRgb(hex);
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum > 0.56 ? '#09090b' : '#ffffff';
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.19 ? '#09090b' : '#ffffff';
+}
+
+function isOledBackdrop(bg: DiyBackdropStyle): boolean {
+  return bg === 'oled' || bg === 'oled-hc';
 }
 
 export function loadDiyTheme(): DiyThemeConfig {
@@ -212,16 +279,39 @@ export function loadDiyTheme(): DiyThemeConfig {
     const p = JSON.parse(raw) as Partial<DiyThemeConfig>;
     const mode: DiyThemeMode =
       p.mode === 'cyber' || p.mode === 'diy' || p.mode === 'default' ? p.mode : 'default';
+    const backdropStyle: DiyBackdropStyle =
+      p.backdropStyle === 'oled' ||
+      p.backdropStyle === 'oled-hc' ||
+      p.backdropStyle === 'grid' ||
+      p.backdropStyle === 'obsidian'
+        ? p.backdropStyle
+        : 'dark';
     return {
       mode,
       presetId: typeof p.presetId === 'string' && p.presetId ? p.presetId : mode,
-      label: typeof p.label === 'string' && p.label ? p.label : mode === 'cyber' ? 'Cyber HUD' : mode === 'diy' ? 'Custom DIY' : 'Original Default',
+      label:
+        typeof p.label === 'string' && p.label
+          ? p.label
+          : mode === 'cyber'
+          ? 'Cyber HUD'
+          : backdropStyle === 'oled-hc'
+          ? 'OLED High Contrast'
+          : backdropStyle === 'oled'
+          ? 'OLED Pure Black'
+          : mode === 'diy'
+          ? 'Custom DIY'
+          : 'Original Default',
       logoStyle: p.logoStyle === 'cyber' ? 'cyber' : 'orig',
-      backdropStyle: p.backdropStyle === 'grid' || p.backdropStyle === 'obsidian' ? p.backdropStyle : 'dark',
+      backdropStyle,
       primaryHex: normalizeHex(p.primaryHex || '', DEFAULT_DIY_THEME.primaryHex),
       secondaryHex: normalizeHex(p.secondaryHex || '', DEFAULT_DIY_THEME.secondaryHex),
       tertiaryHex: normalizeHex(p.tertiaryHex || '', DEFAULT_DIY_THEME.tertiaryHex),
-      glowStrength: clamp(typeof p.glowStrength === 'number' ? p.glowStrength : DEFAULT_DIY_THEME.glowStrength, 0, 1.4, 0.8),
+      glowStrength: clamp(
+        typeof p.glowStrength === 'number' ? p.glowStrength : DEFAULT_DIY_THEME.glowStrength,
+        0,
+        1.4,
+        0.8
+      ),
       hudRows: Boolean(p.hudRows),
       hudTabs: Boolean(p.hudTabs),
       hudConsole: Boolean(p.hudConsole),
@@ -248,10 +338,22 @@ export function setDiyTheme(next: Partial<DiyThemeConfig>): DiyThemeConfig {
   const merged: DiyThemeConfig = {
     ...currentConfig,
     ...next,
-    primaryHex: next.primaryHex !== undefined ? normalizeHex(next.primaryHex, currentConfig.primaryHex) : currentConfig.primaryHex,
-    secondaryHex: next.secondaryHex !== undefined ? normalizeHex(next.secondaryHex, currentConfig.secondaryHex) : currentConfig.secondaryHex,
-    tertiaryHex: next.tertiaryHex !== undefined ? normalizeHex(next.tertiaryHex, currentConfig.tertiaryHex) : currentConfig.tertiaryHex,
-    glowStrength: next.glowStrength !== undefined ? clamp(next.glowStrength, 0, 1.4, currentConfig.glowStrength) : currentConfig.glowStrength,
+    primaryHex:
+      next.primaryHex !== undefined
+        ? normalizeHex(next.primaryHex, currentConfig.primaryHex)
+        : currentConfig.primaryHex,
+    secondaryHex:
+      next.secondaryHex !== undefined
+        ? normalizeHex(next.secondaryHex, currentConfig.secondaryHex)
+        : currentConfig.secondaryHex,
+    tertiaryHex:
+      next.tertiaryHex !== undefined
+        ? normalizeHex(next.tertiaryHex, currentConfig.tertiaryHex)
+        : currentConfig.tertiaryHex,
+    glowStrength:
+      next.glowStrength !== undefined
+        ? clamp(next.glowStrength, 0, 1.4, currentConfig.glowStrength)
+        : currentConfig.glowStrength,
   };
 
   const anyHud =
@@ -263,14 +365,32 @@ export function setDiyTheme(next: Partial<DiyThemeConfig>): DiyThemeConfig {
     merged.backdropStyle === 'grid';
 
   if (next.mode === undefined) {
-    if (!anyHud && merged.backdropStyle === 'dark' && merged.primaryHex === DEFAULT_DIY_THEME.primaryHex) {
+    if (
+      !anyHud &&
+      merged.backdropStyle === 'dark' &&
+      merged.primaryHex === DEFAULT_DIY_THEME.primaryHex
+    ) {
       merged.mode = 'default';
       merged.presetId = 'default';
       merged.label = 'Original Default';
     } else {
       merged.mode = 'diy';
-      merged.presetId = 'custom';
-      merged.label = 'Custom DIY';
+      merged.presetId =
+        merged.backdropStyle === 'oled-hc' && !anyHud
+          ? 'custom-oled-hc'
+          : merged.backdropStyle === 'oled' && !anyHud
+          ? 'custom-oled'
+          : 'custom';
+      const sw = ACCENT_SWATCHES.find((s) => s.hex === merged.primaryHex);
+      if (merged.backdropStyle === 'oled-hc' && !anyHud) {
+        merged.label = sw ? `OLED HC · ${sw.name}` : 'OLED High Contrast';
+      } else if (merged.backdropStyle === 'oled' && !anyHud) {
+        merged.label = sw ? `OLED · ${sw.name}` : 'OLED Pure Black';
+      } else if (!anyHud && merged.backdropStyle === 'dark') {
+        merged.label = sw ? `Accent · ${sw.name}` : 'Custom Accent';
+      } else {
+        merged.label = 'Custom DIY';
+      }
     }
   }
 
@@ -278,6 +398,18 @@ export function setDiyTheme(next: Partial<DiyThemeConfig>): DiyThemeConfig {
   saveDiyTheme(currentConfig);
   applyDiyTheme(currentConfig);
   return getDiyTheme();
+}
+
+export function setDiyAccentColor(hex: string, presetName?: string): DiyThemeConfig {
+  const norm = normalizeHex(hex, currentConfig.primaryHex);
+  const sw = ACCENT_SWATCHES.find((s) => s.hex === norm);
+  return setDiyTheme({
+    primaryHex: norm,
+    ...(sw && currentConfig.mode === 'default'
+      ? { secondaryHex: sw.secondaryHex, tertiaryHex: sw.tertiaryHex }
+      : {}),
+    ...(presetName ? { label: presetName } : {}),
+  });
 }
 
 export function applyDiyPreset(presetId: string): DiyThemeConfig {
@@ -299,6 +431,14 @@ export function applyDiyTheme(cfg: DiyThemeConfig = currentConfig): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const isDefault = cfg.mode === 'default';
+  const isPureDefault =
+    isDefault &&
+    cfg.backdropStyle === 'dark' &&
+    cfg.primaryHex.toLowerCase() === DEFAULT_DIY_THEME.primaryHex.toLowerCase();
+  const hasCustomAccent =
+    !isDefault ||
+    cfg.backdropStyle !== 'dark' ||
+    cfg.primaryHex.toLowerCase() !== DEFAULT_DIY_THEME.primaryHex.toLowerCase();
   const hasCyberLook =
     !isDefault ||
     cfg.hudRows ||
@@ -308,27 +448,36 @@ export function applyDiyTheme(cfg: DiyThemeConfig = currentConfig): void {
     cfg.logoStyle === 'cyber' ||
     cfg.backdropStyle === 'grid';
 
+  const bg = cfg.backdropStyle;
+  const isOled = bg === 'oled';
+  const isOledHc = bg === 'oled-hc';
+  const anyOled = isOled || isOledHc;
+
   root.setAttribute('data-nx-theme', cfg.mode);
   root.setAttribute('data-nx-preset', cfg.presetId);
   root.setAttribute('data-nx-hud', hasCyberLook ? 'on' : 'off');
+  root.setAttribute('data-nx-accent', hasCustomAccent ? 'custom' : 'default');
+  root.setAttribute('data-nx-contrast', isOledHc ? 'high' : 'normal');
   root.setAttribute('data-nx-logo', cfg.logoStyle);
-  root.setAttribute('data-nx-bg', cfg.backdropStyle);
+  root.setAttribute('data-nx-bg', bg);
   root.setAttribute('data-nx-rows', cfg.hudRows ? 'on' : 'off');
   root.setAttribute('data-nx-tabs', cfg.hudTabs ? 'on' : 'off');
   root.setAttribute('data-nx-console', cfg.hudConsole ? 'on' : 'off');
   root.setAttribute('data-nx-ps', cfg.hudSettings ? 'on' : 'off');
 
   const c1 = cfg.primaryHex;
-  const c1Hi = mixHex(c1, '#ffffff', 0.32);
+  const c1Hi = c1.toLowerCase() === '#ffffff' ? '#ffffff' : mixHex(c1, '#ffffff', 0.28);
   const c1Deep = mixHex(c1, '#000000', 0.22);
   const [c1r, c1g, c1b] = hexToRgb(c1);
 
   const c2 = cfg.secondaryHex;
-  const c2Hi = mixHex(c2, '#ffffff', 0.36);
+  const c2Hi = c2.toLowerCase() === '#ffffff' ? '#ffffff' : mixHex(c2, '#ffffff', 0.36);
   const [c2r, c2g, c2b] = hexToRgb(c2);
 
   const c3 = cfg.tertiaryHex;
   const [c3r, c3g, c3b] = hexToRgb(c3);
+
+  const c1Contrast = contrastTextFor(c1);
 
   root.style.setProperty('--nx-c1', c1);
   root.style.setProperty('--nx-c1-hi', c1Hi);
@@ -343,10 +492,19 @@ export function applyDiyTheme(cfg: DiyThemeConfig = currentConfig): void {
   root.style.setProperty('--nx-c3-rgb', `${c3r}, ${c3g}, ${c3b}`);
 
   root.style.setProperty('--nx-glow', String(cfg.glowStrength));
-  root.style.setProperty('--nx-c1-contrast', contrastTextFor(c1));
+  root.style.setProperty('--nx-c1-contrast', c1Contrast);
+
+  root.style.setProperty('--nx-nav-active', hasCustomAccent ? c1Hi : '#5ea3ff');
+  root.style.setProperty('--nx-vol-accent', hasCustomAccent ? c1 : '#8b5cf6');
+  root.style.setProperty('--nx-np-play-bg', hasCustomAccent ? c1 : 'var(--nx-ow-pill)');
+  root.style.setProperty(
+    '--nx-np-play-border',
+    hasCustomAccent ? c1Hi : 'var(--nx-ow-border)'
+  );
+  root.style.setProperty('--nx-np-play-fg', hasCustomAccent ? c1Contrast : 'var(--nx-ow-text)');
 
   // Dynamic Ow / kw palette CSS vars
-  if (isDefault && cfg.backdropStyle === 'dark') {
+  if (isPureDefault) {
     root.style.setProperty('--nx-ow-bg', '#16161b');
     root.style.setProperty('--nx-ow-bg2', '#0d0d11');
     root.style.setProperty('--nx-ow-mini', '#23232b');
@@ -366,47 +524,123 @@ export function applyDiyTheme(cfg: DiyThemeConfig = currentConfig): void {
     root.style.setProperty('--nx-kw-soft', 'rgba(245, 158, 11, 0.15)');
     root.style.setProperty('--nx-kw-row', 'rgba(245, 158, 11, 0.16)');
     root.style.setProperty('--nx-kw-border', 'rgba(245, 158, 11, 0.42)');
-  } else {
-    const isObsidian = cfg.backdropStyle === 'obsidian';
-    const isDark = cfg.backdropStyle === 'dark';
-    root.style.setProperty('--nx-ow-bg', isObsidian ? '#050508' : isDark ? '#141419' : '#060f17');
-    root.style.setProperty('--nx-ow-bg2', isObsidian ? '#030305' : isDark ? '#0d0d11' : '#04090f');
-    root.style.setProperty('--nx-ow-mini', isObsidian ? 'rgba(9, 9, 14, 0.96)' : isDark ? '#1e1e26' : 'rgba(6, 17, 27, 0.96)');
-    root.style.setProperty('--nx-ow-text', '#f8fafc');
-    root.style.setProperty('--nx-ow-muted', 'rgba(148, 163, 184, 0.92)');
-    root.style.setProperty('--nx-ow-border', `rgba(${c2r}, ${c2g}, ${c2b}, 0.38)`);
-    root.style.setProperty('--nx-ow-track-bg', `rgba(${c2r}, ${c2g}, ${c2b}, 0.22)`);
+  } else if (anyOled) {
+    root.style.setProperty('--nx-ow-bg', '#000000');
+    root.style.setProperty('--nx-ow-bg2', '#000000');
+    root.style.setProperty('--nx-ow-mini', '#000000');
+    root.style.setProperty('--nx-ow-text', '#ffffff');
+    root.style.setProperty(
+      '--nx-ow-muted',
+      isOledHc ? '#f4f4f5' : 'rgba(228, 228, 231, 0.88)'
+    );
+    root.style.setProperty(
+      '--nx-ow-border',
+      isOledHc ? 'rgba(255, 255, 255, 0.42)' : 'rgba(255, 255, 255, 0.2)'
+    );
+    root.style.setProperty(
+      '--nx-ow-track-bg',
+      isOledHc ? 'rgba(255, 255, 255, 0.34)' : 'rgba(255, 255, 255, 0.24)'
+    );
     root.style.setProperty('--nx-ow-track-fill', c1);
-    root.style.setProperty('--nx-ow-pill', `rgba(${c2r}, ${c2g}, ${c2b}, 0.12)`);
-    root.style.setProperty('--nx-kw-hdr', isObsidian ? 'rgba(5, 5, 8, 0.96)' : isDark ? '#121216' : 'rgba(6, 16, 26, 0.96)');
-    root.style.setProperty('--nx-kw-nav', isObsidian ? 'rgba(4, 4, 7, 0.98)' : isDark ? 'rgba(9, 9, 11, 0.96)' : 'rgba(4, 11, 18, 0.98)');
+    root.style.setProperty(
+      '--nx-ow-pill',
+      isOledHc ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.1)'
+    );
+    root.style.setProperty('--nx-kw-hdr', '#000000');
+    root.style.setProperty('--nx-kw-nav', '#000000');
+    root.style.setProperty('--nx-kw-accent', c1);
+    root.style.setProperty('--nx-kw-accent-hi', c1Hi);
+    root.style.setProperty('--nx-kw-grad-from', c1Hi);
+    root.style.setProperty('--nx-kw-grad-to', c1);
+    root.style.setProperty('--nx-kw-contrast', c1Contrast);
+    root.style.setProperty(
+      '--nx-kw-soft',
+      `rgba(${c1r}, ${c1g}, ${c1b}, ${isOledHc ? 0.22 : 0.18})`
+    );
+    root.style.setProperty(
+      '--nx-kw-row',
+      `rgba(${c1r}, ${c1g}, ${c1b}, ${isOledHc ? 0.2 : 0.16})`
+    );
+    root.style.setProperty(
+      '--nx-kw-border',
+      `rgba(${c1r}, ${c1g}, ${c1b}, ${isOledHc ? 0.94 : 0.72})`
+    );
+  } else {
+    const isObsidian = bg === 'obsidian';
+    const isDark = bg === 'dark';
+    root.style.setProperty(
+      '--nx-ow-bg',
+      isObsidian ? '#050508' : isDark ? '#141419' : '#060f17'
+    );
+    root.style.setProperty(
+      '--nx-ow-bg2',
+      isObsidian ? '#030305' : isDark ? '#0d0d11' : '#04090f'
+    );
+    root.style.setProperty(
+      '--nx-ow-mini',
+      isObsidian ? 'rgba(9, 9, 14, 0.96)' : isDark ? '#1e1e26' : 'rgba(6, 17, 27, 0.96)'
+    );
+    root.style.setProperty('--nx-ow-text', '#f8fafc');
+    root.style.setProperty('--nx-ow-muted', 'rgba(203, 213, 225, 0.88)');
+    root.style.setProperty(
+      '--nx-ow-border',
+      isDark ? 'rgba(255, 255, 255, 0.16)' : `rgba(${c2r}, ${c2g}, ${c2b}, 0.38)`
+    );
+    root.style.setProperty(
+      '--nx-ow-track-bg',
+      isDark ? 'rgba(255, 255, 255, 0.22)' : `rgba(${c2r}, ${c2g}, ${c2b}, 0.22)`
+    );
+    root.style.setProperty('--nx-ow-track-fill', c1);
+    root.style.setProperty('--nx-ow-pill', `rgba(${c2r}, ${c2g}, ${c2b}, 0.14)`);
+    root.style.setProperty(
+      '--nx-kw-hdr',
+      isObsidian ? 'rgba(5, 5, 8, 0.96)' : isDark ? '#121216' : 'rgba(6, 16, 26, 0.96)'
+    );
+    root.style.setProperty(
+      '--nx-kw-nav',
+      isObsidian ? 'rgba(4, 4, 7, 0.98)' : isDark ? 'rgba(9, 9, 11, 0.96)' : 'rgba(4, 11, 18, 0.98)'
+    );
     root.style.setProperty('--nx-kw-accent', c1);
     root.style.setProperty('--nx-kw-accent-hi', c1Hi);
     root.style.setProperty('--nx-kw-grad-from', c1Hi);
     root.style.setProperty('--nx-kw-grad-to', c1Deep);
-    root.style.setProperty('--nx-kw-contrast', contrastTextFor(c1));
-    root.style.setProperty('--nx-kw-soft', `rgba(${c1r}, ${c1g}, ${c1b}, 0.16)`);
-    root.style.setProperty('--nx-kw-row', `rgba(${c1r}, ${c1g}, ${c1b}, 0.16)`);
+    root.style.setProperty('--nx-kw-contrast', c1Contrast);
+    root.style.setProperty('--nx-kw-soft', `rgba(${c1r}, ${c1g}, ${c1b}, 0.18)`);
+    root.style.setProperty('--nx-kw-row', `rgba(${c1r}, ${c1g}, ${c1b}, 0.18)`);
     root.style.setProperty('--nx-kw-border', `rgba(${c1r}, ${c1g}, ${c1b}, 0.72)`);
   }
 
-  // Update Now Playing theme vars depending on console HUD toggle
+  // Update Now Playing theme vars
   if (cfg.hudConsole) {
     root.style.setProperty('--nx-np-title', c1Hi);
-    root.style.setProperty('--nx-np-muted', c2);
+    root.style.setProperty('--nx-np-muted', anyOled ? '#f4f4f5' : c2);
     root.style.setProperty('--nx-np-accent', c1);
-    root.style.setProperty('--nx-np-icon', c2);
-    root.style.setProperty('--nx-np-fav-off', c2);
+    root.style.setProperty('--nx-np-icon', anyOled ? '#ffffff' : c2);
+    root.style.setProperty('--nx-np-fav-off', anyOled ? '#e4e4e7' : c2);
     root.style.setProperty('--nx-np-slash', c3);
-    root.style.setProperty('--nx-np-bg', cfg.backdropStyle === 'obsidian' ? '#040407' : '#050a0f');
+    root.style.setProperty(
+      '--nx-np-bg',
+      anyOled ? '#000000' : bg === 'obsidian' ? '#040407' : '#050a0f'
+    );
   } else {
     root.style.setProperty('--nx-np-title', '#ffffff');
-    root.style.setProperty('--nx-np-muted', 'rgba(255, 255, 255, 0.72)');
-    root.style.setProperty('--nx-np-accent', cfg.mode === 'default' ? '#fb923c' : c1Hi);
-    root.style.setProperty('--nx-np-icon', 'rgba(255, 255, 255, 0.82)');
-    root.style.setProperty('--nx-np-fav-off', 'rgba(255, 255, 255, 0.72)');
+    root.style.setProperty(
+      '--nx-np-muted',
+      isOledHc ? '#f4f4f5' : 'rgba(255, 255, 255, 0.76)'
+    );
+    root.style.setProperty('--nx-np-accent', isPureDefault ? '#fb923c' : c1Hi);
+    root.style.setProperty('--nx-np-icon', isOledHc ? '#ffffff' : 'rgba(255, 255, 255, 0.86)');
+    root.style.setProperty('--nx-np-fav-off', isOledHc ? '#ffffff' : 'rgba(255, 255, 255, 0.74)');
     root.style.setProperty('--nx-np-slash', '#f43f5e');
-    root.style.setProperty('--nx-np-bg', cfg.backdropStyle === 'obsidian' ? '#050508' : '#16161b');
+    root.style.setProperty(
+      '--nx-np-bg',
+      anyOled ? '#000000' : bg === 'obsidian' ? '#050508' : '#16161b'
+    );
+  }
+
+  root.style.backgroundColor = anyOled ? '#000000' : '';
+  if (document.body) {
+    document.body.style.backgroundColor = anyOled ? '#000000' : '';
   }
 
   // Update browser theme-color meta tag
@@ -414,7 +648,13 @@ export function applyDiyTheme(cfg: DiyThemeConfig = currentConfig): void {
   if (metaTheme) {
     metaTheme.setAttribute(
       'content',
-      cfg.backdropStyle === 'grid' ? '#050a0f' : cfg.backdropStyle === 'obsidian' ? '#040406' : '#09090b'
+      anyOled
+        ? '#000000'
+        : bg === 'grid'
+        ? '#050a0f'
+        : bg === 'obsidian'
+        ? '#040406'
+        : '#09090b'
     );
   }
 
@@ -448,7 +688,7 @@ export function openDiyThemeModal(opts?: {
   const overlay = document.createElement('div');
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', 'DIY Themes');
+  overlay.setAttribute('aria-label', 'DIY Themes & Accent Colors');
   overlay.setAttribute('data-nexus-modal', 'true');
   overlay.setAttribute('data-nexus-diy-modal', 'true');
   overlay.style.cssText = [
@@ -459,7 +699,7 @@ export function openDiyThemeModal(opts?: {
     'align-items:center',
     'justify-content:center',
     'padding:14px',
-    'background:rgba(0,0,0,0.8)',
+    'background:rgba(0,0,0,0.84)',
     'backdrop-filter:blur(16px)',
     '-webkit-backdrop-filter:blur(16px)',
     'font-family:"DM Sans",system-ui,-apple-system,sans-serif',
@@ -469,14 +709,14 @@ export function openDiyThemeModal(opts?: {
   const card = document.createElement('div');
   card.style.cssText = [
     'width:100%',
-    'max-width:460px',
-    'max-height:min(92dvh, 780px)',
+    'max-width:470px',
+    'max-height:min(92dvh, 820px)',
     'overflow-y:auto',
     'border-radius:20px',
-    'border:1px solid var(--nx-c2, rgba(255,255,255,0.18))',
-    'background:rgba(12,13,18,0.97)',
+    'border:1px solid var(--nx-c2, rgba(255,255,255,0.2))',
+    'background:rgba(12,13,18,0.98)',
     'padding:18px',
-    'box-shadow:0 24px 64px rgba(0,0,0,0.75)',
+    'box-shadow:0 24px 64px rgba(0,0,0,0.82)',
     'display:flex',
     'flex-direction:column',
     'gap:14px',
@@ -502,10 +742,10 @@ export function openDiyThemeModal(opts?: {
   const titleWrap = document.createElement('div');
   const title = document.createElement('h2');
   title.style.cssText = 'margin:0;font-size:17px;font-weight:700;color:#ffffff;';
-  title.textContent = 'DIY Themes Studio';
+  title.textContent = 'Themes & Accent Studio';
   const sub = document.createElement('p');
-  sub.style.cssText = 'margin:2px 0 0;font-size:12px;color:rgba(161,161,170,0.9);';
-  sub.textContent = 'Switch presets, mix HUD parts, or reset back to default';
+  sub.style.cssText = 'margin:2px 0 0;font-size:12px;color:rgba(212,212,216,0.85);';
+  sub.textContent = 'OLED high-contrast black, custom accent colors, or Cyber HUD';
   titleWrap.appendChild(title);
   titleWrap.appendChild(sub);
 
@@ -513,7 +753,7 @@ export function openDiyThemeModal(opts?: {
   closeBtn.type = 'button';
   closeBtn.setAttribute('aria-label', 'Close DIY Themes');
   closeBtn.style.cssText =
-    'min-width:38px;min-height:38px;border-radius:9999px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;';
+    'min-width:40px;min-height:40px;border-radius:9999px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;';
   closeBtn.textContent = '×';
   closeBtn.addEventListener('click', close);
   head.appendChild(titleWrap);
@@ -523,7 +763,7 @@ export function openDiyThemeModal(opts?: {
   // Live Preview Strip
   const preview = document.createElement('div');
   preview.style.cssText =
-    'border-radius:14px;border:1px solid rgba(255,255,255,0.14);padding:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#09090b;';
+    'border-radius:14px;border:1px solid rgba(255,255,255,0.18);padding:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#09090b;';
 
   const prevLeft = document.createElement('div');
   prevLeft.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:0;';
@@ -537,7 +777,7 @@ export function openDiyThemeModal(opts?: {
   prevBrand.style.cssText = 'font-size:13px;font-weight:800;letter-spacing:0.04em;';
   prevBrand.textContent = 'NEXUS #1';
   const prevStatus = document.createElement('div');
-  prevStatus.style.cssText = 'font-size:11px;font-family:monospace;opacity:0.85;margin-top:2px;';
+  prevStatus.style.cssText = 'font-size:11px;font-family:monospace;opacity:0.92;margin-top:2px;';
   prevText.appendChild(prevBrand);
   prevText.appendChild(prevStatus);
   prevLeft.appendChild(prevArt);
@@ -545,8 +785,8 @@ export function openDiyThemeModal(opts?: {
 
   const prevPill = document.createElement('span');
   prevPill.style.cssText =
-    'padding:5px 10px;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;';
-  prevPill.textContent = 'Songs';
+    'padding:6px 12px;font-size:11.5px;font-weight:700;white-space:nowrap;flex-shrink:0;';
+  prevPill.textContent = 'Playing';
 
   preview.appendChild(prevLeft);
   preview.appendChild(prevPill);
@@ -555,13 +795,13 @@ export function openDiyThemeModal(opts?: {
   const sectionLabel = (txt: string) => {
     const el = document.createElement('div');
     el.style.cssText =
-      'font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:rgba(161,161,170,0.9);';
+      'font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:rgba(212,212,216,0.86);';
     el.textContent = txt;
     return el;
   };
 
-  // Presets Grid
-  card.appendChild(sectionLabel('Theme Presets'));
+  // Presets Grid (2 x 4)
+  card.appendChild(sectionLabel('Theme Presets (OLED & HUD)'));
   const presetGrid = document.createElement('div');
   presetGrid.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:8px;';
   const presetBtns: Array<{ id: string; btn: HTMLButtonElement; dot1: HTMLSpanElement; dot2: HTMLSpanElement }> = [];
@@ -570,7 +810,7 @@ export function openDiyThemeModal(opts?: {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.style.cssText =
-      'min-height:54px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);padding:8px 10px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:all 120ms;';
+      'min-height:56px;border-radius:12px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.04);padding:8px 10px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:all 120ms;';
 
     const top = document.createElement('div');
     top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;';
@@ -579,18 +819,18 @@ export function openDiyThemeModal(opts?: {
     nm.textContent = p.name;
 
     const dots = document.createElement('span');
-    dots.style.cssText = 'display:inline-flex;align-items:center;gap:3px;';
+    dots.style.cssText = 'display:inline-flex;align-items:center;gap:4px;';
     const dot1 = document.createElement('span');
-    dot1.style.cssText = `width:9px;height:9px;border-radius:9999px;background:${p.config.primaryHex};`;
+    dot1.style.cssText = `width:10px;height:10px;border-radius:9999px;background:${p.config.primaryHex};border:1px solid rgba(255,255,255,0.35);`;
     const dot2 = document.createElement('span');
-    dot2.style.cssText = `width:9px;height:9px;border-radius:9999px;background:${p.config.secondaryHex};`;
+    dot2.style.cssText = `width:10px;height:10px;border-radius:9999px;background:${isOledBackdrop(p.config.backdropStyle) ? '#000000' : p.config.secondaryHex};border:1px solid rgba(255,255,255,0.35);`;
     dots.appendChild(dot1);
     dots.appendChild(dot2);
     top.appendChild(nm);
     top.appendChild(dots);
 
     const ds = document.createElement('span');
-    ds.style.cssText = 'font-size:10.5px;color:rgba(161,161,170,0.9);line-height:1.25;';
+    ds.style.cssText = 'font-size:10.5px;color:rgba(212,212,216,0.82);line-height:1.25;';
     ds.textContent = p.desc;
 
     btn.appendChild(top);
@@ -600,56 +840,124 @@ export function openDiyThemeModal(opts?: {
   }
   card.appendChild(presetGrid);
 
-  // Logo & Backdrop Selectors
-  const rowSelectors = document.createElement('div');
-  rowSelectors.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px;';
+  // Quick Accent Swatches
+  card.appendChild(sectionLabel('Player Accent Color'));
+  const swatchRow = document.createElement('div');
+  swatchRow.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:7px;';
+  const swatchBtns: Array<{ hex: string; btn: HTMLButtonElement }> = [];
 
-  const makeSegGroup = (label: string, items: Array<{ id: string; text: string }>, onPick: (id: string) => void) => {
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-    wrap.appendChild(sectionLabel(label));
-    const bar = document.createElement('div');
-    bar.style.cssText = 'display:flex;gap:5px;';
-    const btns: Array<{ id: string; btn: HTMLButtonElement }> = [];
-    for (const it of items) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.style.cssText =
-        'flex:1;min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:#e4e4e7;font-size:11.5px;font-weight:600;cursor:pointer;padding:0 6px;';
-      b.textContent = it.text;
-      b.addEventListener('click', () => onPick(it.id));
-      bar.appendChild(b);
-      btns.push({ id: it.id, btn: b });
-    }
-    wrap.appendChild(bar);
-    return { wrap, btns };
+  for (const sw of ACCENT_SWATCHES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText =
+      'min-height:38px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.04);padding:4px 7px;display:flex;align-items:center;gap:6px;cursor:pointer;color:#f4f4f5;font-size:11px;font-weight:600;';
+    const chip = document.createElement('span');
+    chip.style.cssText = `width:14px;height:14px;border-radius:9999px;flex-shrink:0;background:${sw.hex};border:1px solid rgba(255,255,255,0.35);`;
+    const lbl = document.createElement('span');
+    lbl.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    lbl.textContent = sw.name.split(' ')[0];
+    b.appendChild(chip);
+    b.appendChild(lbl);
+    b.addEventListener('click', () => {
+      syncControls(setDiyAccentColor(sw.hex));
+    });
+    swatchRow.appendChild(b);
+    swatchBtns.push({ hex: sw.hex, btn: b });
+  }
+  card.appendChild(swatchRow);
+
+  // Backdrop Selector (supports OLED Pure Black & High-Contrast OLED)
+  const bgWrap = document.createElement('div');
+  bgWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+  bgWrap.appendChild(sectionLabel('Canvas & Contrast'));
+  const bgBar = document.createElement('div');
+  bgBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:5px;';
+  const bgItems: Array<{ id: DiyBackdropStyle; text: string }> = [
+    { id: 'dark', text: 'Dark' },
+    { id: 'oled', text: 'OLED' },
+    { id: 'oled-hc', text: 'OLED HC' },
+    { id: 'grid', text: 'Grid' },
+    { id: 'obsidian', text: 'Deep' },
+  ];
+  const bgBtns: Array<{ id: string; btn: HTMLButtonElement }> = [];
+  for (const it of bgItems) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText =
+      'min-height:38px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.04);color:#e4e4e7;font-size:11px;font-weight:700;cursor:pointer;padding:0 4px;';
+    b.textContent = it.text;
+    b.addEventListener('click', () =>
+      syncControls(setDiyTheme({ backdropStyle: it.id }))
+    );
+    bgBar.appendChild(b);
+    bgBtns.push({ id: it.id, btn: b });
+  }
+  bgWrap.appendChild(bgBar);
+  card.appendChild(bgWrap);
+
+  // Custom Color Pickers (Primary + HUD Trim + Slash) + Logo Style
+  const logoWrap = document.createElement('div');
+  logoWrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;';
+  logoWrap.appendChild(sectionLabel('Wordmark Logo'));
+  const logoBar = document.createElement('div');
+  logoBar.style.cssText = 'display:flex;gap:6px;min-width:168px;';
+  const logoBtns: Array<{ id: DiyLogoStyle; btn: HTMLButtonElement }> = [];
+  for (const it of [
+    { id: 'orig' as DiyLogoStyle, text: 'Classic' },
+    { id: 'cyber' as DiyLogoStyle, text: 'Cyber' },
+  ]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText =
+      'flex:1;min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.04);color:#e4e4e7;font-size:11.5px;font-weight:600;cursor:pointer;padding:0 10px;';
+    b.textContent = it.text;
+    b.addEventListener('click', () => syncControls(setDiyTheme({ logoStyle: it.id })));
+    logoBar.appendChild(b);
+    logoBtns.push({ id: it.id, btn: b });
+  }
+  logoWrap.appendChild(logoBar);
+  card.appendChild(logoWrap);
+
+  // Custom Color Trio
+  card.appendChild(sectionLabel('Custom Accent Pickers'));
+  const colorRow = document.createElement('div');
+  colorRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;';
+
+  const makeColorBox = (label: string, key: 'primaryHex' | 'secondaryHex' | 'tertiaryHex') => {
+    const box = document.createElement('label');
+    box.style.cssText =
+      'border-radius:12px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.04);padding:8px;display:flex;flex-direction:column;gap:6px;cursor:pointer;';
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;';
+    const nm = document.createElement('span');
+    nm.style.cssText = 'font-size:11px;font-weight:600;color:#f4f4f5;';
+    nm.textContent = label;
+    const inp = document.createElement('input');
+    inp.type = 'color';
+    inp.style.cssText = 'width:28px;height:26px;border:none;background:transparent;padding:0;cursor:pointer;';
+    const hexTxt = document.createElement('span');
+    hexTxt.style.cssText = 'font-family:monospace;font-size:10.5px;color:rgba(212,212,216,0.88);';
+
+    inp.addEventListener('input', () => {
+      syncControls(setDiyTheme({ [key]: inp.value }));
+    });
+    top.appendChild(nm);
+    top.appendChild(inp);
+    box.appendChild(top);
+    box.appendChild(hexTxt);
+    return { box, inp, hexTxt };
   };
 
-  const logoSeg = makeSegGroup(
-    'NEXUS #1 Logo',
-    [
-      { id: 'orig', text: 'Clean' },
-      { id: 'cyber', text: 'Cyber' },
-    ],
-    (id) => syncControls(setDiyTheme({ logoStyle: id as DiyLogoStyle }))
-  );
-
-  const bgSeg = makeSegGroup(
-    'Backdrop',
-    [
-      { id: 'dark', text: 'Dark' },
-      { id: 'grid', text: 'Grid' },
-      { id: 'obsidian', text: 'Deep' },
-    ],
-    (id) => syncControls(setDiyTheme({ backdropStyle: id as DiyBackdropStyle }))
-  );
-
-  rowSelectors.appendChild(logoSeg.wrap);
-  rowSelectors.appendChild(bgSeg.wrap);
-  card.appendChild(rowSelectors);
+  const c1Box = makeColorBox('Primary', 'primaryHex');
+  const c2Box = makeColorBox('Trim', 'secondaryHex');
+  const c3Box = makeColorBox('Slash', 'tertiaryHex');
+  colorRow.appendChild(c1Box.box);
+  colorRow.appendChild(c2Box.box);
+  colorRow.appendChild(c3Box.box);
+  card.appendChild(colorRow);
 
   // Mix & Match HUD Parts
-  card.appendChild(sectionLabel('DIY Player Parts (Mix & Match)'));
+  card.appendChild(sectionLabel('Optional HUD Frames'));
   const togglesGrid = document.createElement('div');
   togglesGrid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;';
 
@@ -664,25 +972,30 @@ export function openDiyThemeModal(opts?: {
     { key: 'hudSettings', title: 'Chamfer Settings', sub: 'Angled cards & tiles' },
   ];
 
-  const toggleBtns: Array<{ key: 'hudRows' | 'hudTabs' | 'hudConsole' | 'hudSettings'; btn: HTMLButtonElement; stateEl: HTMLSpanElement }> = [];
+  const toggleBtns: Array<{
+    key: 'hudRows' | 'hudTabs' | 'hudConsole' | 'hudSettings';
+    btn: HTMLButtonElement;
+    stateEl: HTMLSpanElement;
+  }> = [];
   for (const td of toggleDefs) {
     const b = document.createElement('button');
     b.type = 'button';
     b.style.cssText =
-      'min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);padding:7px 9px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;';
+      'min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.04);padding:7px 9px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;';
     const l = document.createElement('div');
     l.style.cssText = 'min-width:0;';
     const t1 = document.createElement('div');
     t1.style.cssText = 'font-size:11.5px;font-weight:700;color:#fff;';
     t1.textContent = td.title;
     const t2 = document.createElement('div');
-    t2.style.cssText = 'font-size:10px;color:rgba(161,161,170,0.85);';
+    t2.style.cssText = 'font-size:10px;color:rgba(212,212,216,0.8);';
     t2.textContent = td.sub;
     l.appendChild(t1);
     l.appendChild(t2);
 
     const stateEl = document.createElement('span');
-    stateEl.style.cssText = 'font-family:monospace;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;';
+    stateEl.style.cssText =
+      'font-family:monospace;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;';
     b.appendChild(l);
     b.appendChild(stateEl);
     b.addEventListener('click', () => {
@@ -693,51 +1006,14 @@ export function openDiyThemeModal(opts?: {
   }
   card.appendChild(togglesGrid);
 
-  // Color Trio
-  card.appendChild(sectionLabel('DIY Accent Colors'));
-  const colorRow = document.createElement('div');
-  colorRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;';
-
-  const makeColorBox = (label: string, key: 'primaryHex' | 'secondaryHex' | 'tertiaryHex') => {
-    const box = document.createElement('label');
-    box.style.cssText =
-      'border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);padding:8px;display:flex;flex-direction:column;gap:6px;cursor:pointer;';
-    const top = document.createElement('div');
-    top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;';
-    const nm = document.createElement('span');
-    nm.style.cssText = 'font-size:11px;font-weight:600;color:#e4e4e7;';
-    nm.textContent = label;
-    const inp = document.createElement('input');
-    inp.type = 'color';
-    inp.style.cssText = 'width:26px;height:24px;border:none;background:transparent;padding:0;cursor:pointer;';
-    const hexTxt = document.createElement('span');
-    hexTxt.style.cssText = 'font-family:monospace;font-size:10.5px;color:rgba(161,161,170,0.9);';
-
-    inp.addEventListener('input', () => {
-      syncControls(setDiyTheme({ [key]: inp.value }));
-    });
-    top.appendChild(nm);
-    top.appendChild(inp);
-    box.appendChild(top);
-    box.appendChild(hexTxt);
-    return { box, inp, hexTxt };
-  };
-
-  const c1Box = makeColorBox('Primary', 'primaryHex');
-  const c2Box = makeColorBox('HUD Trim', 'secondaryHex');
-  const c3Box = makeColorBox('Slash', 'tertiaryHex');
-  colorRow.appendChild(c1Box.box);
-  colorRow.appendChild(c2Box.box);
-  colorRow.appendChild(c3Box.box);
-  card.appendChild(colorRow);
-
   // Glow Intensity
   const glowWrap = document.createElement('div');
   glowWrap.style.cssText = 'display:flex;flex-direction:column;gap:5px;';
   const glowHead = document.createElement('div');
-  glowHead.style.cssText = 'display:flex;justify-content:space-between;font-size:11.5px;color:rgba(212,212,216,0.9);';
+  glowHead.style.cssText =
+    'display:flex;justify-content:space-between;font-size:11.5px;color:rgba(228,228,231,0.92);';
   const glowLbl = document.createElement('span');
-  glowLbl.textContent = 'Neon Glow Intensity';
+  glowLbl.textContent = 'HUD Glow Intensity';
   const glowVal = document.createElement('span');
   glowVal.style.fontFamily = 'monospace';
   glowHead.appendChild(glowLbl);
@@ -758,12 +1034,13 @@ export function openDiyThemeModal(opts?: {
 
   // Footer: Reset Default + Done
   const foot = document.createElement('div');
-  foot.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.1);';
+  foot.style.cssText =
+    'display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.14);';
 
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.style.cssText =
-    'min-height:42px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#f4f4f5;font-size:13px;font-weight:600;cursor:pointer;';
+    'min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);color:#ffffff;font-size:13px;font-weight:600;cursor:pointer;';
   resetBtn.textContent = 'Reset Default';
   resetBtn.addEventListener('click', () => {
     const cfg = resetDefaultTheme();
@@ -774,7 +1051,7 @@ export function openDiyThemeModal(opts?: {
   const doneBtn = document.createElement('button');
   doneBtn.type = 'button';
   doneBtn.style.cssText =
-    'min-height:42px;padding:0 22px;border-radius:12px;border:none;font-size:13.5px;font-weight:700;cursor:pointer;';
+    'min-height:44px;padding:0 24px;border-radius:12px;border:none;font-size:13.5px;font-weight:700;cursor:pointer;';
   doneBtn.textContent = 'Done';
   doneBtn.addEventListener('click', close);
 
@@ -783,22 +1060,45 @@ export function openDiyThemeModal(opts?: {
   card.appendChild(foot);
 
   function syncControls(cfg: DiyThemeConfig) {
-    card.style.borderColor = cfg.mode === 'default' ? 'rgba(255,255,255,0.18)' : cfg.secondaryHex;
+    const oled = isOledBackdrop(cfg.backdropStyle);
+    const oledHc = cfg.backdropStyle === 'oled-hc';
+    card.style.background = oled ? '#000000' : 'rgba(12,13,18,0.98)';
+    card.style.borderColor = oledHc
+      ? 'rgba(255,255,255,0.45)'
+      : cfg.mode === 'default'
+      ? 'rgba(255,255,255,0.2)'
+      : cfg.primaryHex;
 
-    preview.style.background =
-      cfg.backdropStyle === 'grid'
-        ? '#050a0f'
-        : cfg.backdropStyle === 'obsidian'
-        ? '#040406'
-        : '#111116';
-    preview.style.borderColor = cfg.mode === 'default' ? 'rgba(255,255,255,0.14)' : cfg.secondaryHex;
+    preview.style.background = oled
+      ? '#000000'
+      : cfg.backdropStyle === 'grid'
+      ? '#050a0f'
+      : cfg.backdropStyle === 'obsidian'
+      ? '#040406'
+      : '#111116';
+    preview.style.borderColor = oledHc
+      ? cfg.primaryHex
+      : oled
+      ? 'rgba(255,255,255,0.26)'
+      : cfg.mode === 'default'
+      ? 'rgba(255,255,255,0.16)'
+      : cfg.primaryHex;
     prevArt.style.borderRadius = cfg.hudRows ? '8px' : '10px';
-    prevArt.style.border = `2px solid ${cfg.hudRows ? cfg.secondaryHex : 'rgba(255,255,255,0.22)'}`;
+    prevArt.style.border = `2px solid ${
+      cfg.hudRows ? cfg.secondaryHex : oledHc ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.22)'
+    }`;
     prevArt.style.color = cfg.primaryHex;
-    prevArt.style.background = cfg.hudRows ? 'rgba(6,17,27,0.9)' : 'rgba(255,255,255,0.06)';
-    prevBrand.style.color = cfg.logoStyle === 'cyber' ? cfg.primaryHex : '#ffffff';
-    prevStatus.style.color = cfg.mode === 'default' ? 'rgba(255,255,255,0.72)' : cfg.secondaryHex;
-    prevStatus.textContent = `${cfg.label} · ${cfg.logoStyle === 'cyber' ? 'Cyber Logo' : 'Classic Logo'}`;
+    prevArt.style.background = oled
+      ? '#000000'
+      : cfg.hudRows
+      ? 'rgba(6,17,27,0.9)'
+      : 'rgba(255,255,255,0.06)';
+    prevBrand.style.color =
+      cfg.logoStyle === 'cyber' || cfg.primaryHex !== DEFAULT_DIY_THEME.primaryHex
+        ? cfg.primaryHex
+        : '#ffffff';
+    prevStatus.style.color = oledHc ? '#f4f4f5' : cfg.mode === 'default' ? 'rgba(255,255,255,0.78)' : cfg.secondaryHex;
+    prevStatus.textContent = `${cfg.label} · ${cfg.primaryHex.toUpperCase()}`;
 
     prevPill.style.background = cfg.primaryHex;
     prevPill.style.color = contrastTextFor(cfg.primaryHex);
@@ -806,31 +1106,53 @@ export function openDiyThemeModal(opts?: {
 
     for (const pb of presetBtns) {
       const active = cfg.presetId === pb.id;
-      pb.btn.style.borderColor = active ? cfg.primaryHex : 'rgba(255,255,255,0.14)';
-      pb.btn.style.background = active ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)';
+      pb.btn.style.borderColor = active
+        ? cfg.primaryHex
+        : oledHc
+        ? 'rgba(255,255,255,0.28)'
+        : 'rgba(255,255,255,0.16)';
+      pb.btn.style.background = active
+        ? 'rgba(255,255,255,0.12)'
+        : oled
+        ? '#000000'
+        : 'rgba(255,255,255,0.04)';
     }
 
-    for (const lb of logoSeg.btns) {
+    for (const sb of swatchBtns) {
+      const active = cfg.primaryHex.toLowerCase() === sb.hex.toLowerCase();
+      sb.btn.style.borderColor = active ? sb.hex : oledHc ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.16)';
+      sb.btn.style.background = active
+        ? 'rgba(255,255,255,0.14)'
+        : oled
+        ? '#000000'
+        : 'rgba(255,255,255,0.04)';
+    }
+
+    for (const lb of logoBtns) {
       const active = cfg.logoStyle === lb.id;
-      lb.btn.style.borderColor = active ? cfg.secondaryHex : 'rgba(255,255,255,0.14)';
-      lb.btn.style.background = active ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)';
-      lb.btn.style.color = active ? '#ffffff' : '#a1a1aa';
+      lb.btn.style.borderColor = active ? cfg.primaryHex : 'rgba(255,255,255,0.18)';
+      lb.btn.style.background = active ? 'rgba(255,255,255,0.12)' : oled ? '#000000' : 'rgba(255,255,255,0.04)';
+      lb.btn.style.color = active ? '#ffffff' : '#d4d4d8';
     }
 
-    for (const bb of bgSeg.btns) {
+    for (const bb of bgBtns) {
       const active = cfg.backdropStyle === bb.id;
-      bb.btn.style.borderColor = active ? cfg.secondaryHex : 'rgba(255,255,255,0.14)';
-      bb.btn.style.background = active ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)';
-      bb.btn.style.color = active ? '#ffffff' : '#a1a1aa';
+      bb.btn.style.borderColor = active ? cfg.primaryHex : oledHc ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.16)';
+      bb.btn.style.background = active ? cfg.primaryHex : oled ? '#000000' : 'rgba(255,255,255,0.04)';
+      bb.btn.style.color = active ? contrastTextFor(cfg.primaryHex) : '#e4e4e7';
     }
 
     for (const tb of toggleBtns) {
       const on = cfg[tb.key];
-      tb.btn.style.borderColor = on ? cfg.secondaryHex : 'rgba(255,255,255,0.14)';
-      tb.btn.style.background = on ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.03)';
+      tb.btn.style.borderColor = on ? cfg.primaryHex : oledHc ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.16)';
+      tb.btn.style.background = on
+        ? 'rgba(255,255,255,0.1)'
+        : oled
+        ? '#000000'
+        : 'rgba(255,255,255,0.03)';
       tb.stateEl.textContent = on ? 'ON' : 'OFF';
-      tb.stateEl.style.background = on ? cfg.primaryHex : 'rgba(255,255,255,0.1)';
-      tb.stateEl.style.color = on ? contrastTextFor(cfg.primaryHex) : '#a1a1aa';
+      tb.stateEl.style.background = on ? cfg.primaryHex : 'rgba(255,255,255,0.12)';
+      tb.stateEl.style.color = on ? contrastTextFor(cfg.primaryHex) : '#d4d4d8';
     }
 
     c1Box.inp.value = cfg.primaryHex;
