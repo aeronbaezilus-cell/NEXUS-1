@@ -228,6 +228,8 @@ contextBridge.exposeInMainWorld('__NEXUS_DESKTOP__', {
     ipcRenderer.invoke('nexus:create-native-folder', { targetDir }),
   revealInFolder: (absolutePath) =>
     ipcRenderer.invoke('nexus:reveal-in-folder', { absolutePath }),
+  pickAndScanFolder: () => ipcRenderer.invoke('nexus:pick-and-scan-folder'),
+  scanNativeDir: (rootDir) => ipcRenderer.invoke('nexus:scan-native-dir', { rootDir }),
   saveTextFile: (defaultName, content, mimeType) =>
     ipcRenderer.invoke('nexus:save-text-file', { defaultName, content, mimeType }),
 });
@@ -504,6 +506,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     try {
+      try { session.defaultSession.setPermissionCheckHandler(() => true); } catch {}
       session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
         if (permission === 'persistent-storage' || permission === 'storage-access' || permission === 'media') {
           callback(true);
@@ -671,6 +674,56 @@ if (!gotLock) {
         const abs = String(payload?.absolutePath || '').trim();
         if (abs && fs.existsSync(abs)) shell.showItemInFolder(abs);
       } catch {}
+    });
+
+    function __nxCategoryForFile(name, mime) {
+      const ext = path.extname(String(name || '')).toLowerCase().replace(/^\\./, '');
+      if (/^audio\\//.test(mime) || /^(mp3|m4a|m4b|aac|flac|fla|wav|ogg|oga|opus|wma|weba|aiff|aif|mka|amr|3gp|alac|ape|wv|mpc|mid|midi|mpga|mp2|mp1|adts|aax|caf|mac|tta|aifc|ac3|eac3|ec3|dts|dtshd|dca|mlp|thd|truehd|3ga|awb|spx|oma|aa3|at3|omg|voc|kar|rmi|mod|s3m|it|xm|mptm|stm|mtm|669|med|far|ult|okt|umx|itp|ptm)$/.test(ext)) return 'audio';
+      if (/^video\\//.test(mime) || /^(mp4|mkv|webm|mov|avi|m4v|wmv|flv|ts|mts|m2ts|mpg|mpeg|ogv|3gp)$/.test(ext)) return 'video';
+      if (/^image\\//.test(mime) || /^(jpg|jpeg|png|webp|gif|bmp|svg|avif|heic|heif)$/.test(ext)) return 'image';
+      if (ext === 'pdf' || mime === 'application/pdf') return 'pdf';
+      return 'other';
+    }
+    function __nxScanNativeDirectory(rootDir) {
+      const cleanRoot = path.resolve(String(rootDir || '').trim());
+      if (!cleanRoot || !fs.existsSync(cleanRoot) || !fs.statSync(cleanRoot).isDirectory()) return null;
+      const entries = [];
+      const folders = new Set();
+      const base = serverPort ? \`http://127.0.0.1:\${serverPort}/local-media?token=\${encodeURIComponent(MEDIA_TOKEN)}\` : '';
+      const walk = (dir, relDir) => {
+        let dirents = [];
+        try { dirents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+        for (const d of dirents) {
+          if (!d.name || d.name.startsWith('.')) continue;
+          const abs = path.join(dir, d.name);
+          const rel = relDir ? relDir + '/' + d.name : d.name;
+          if (d.isDirectory()) { folders.add(rel); walk(abs, rel); }
+          else if (d.isFile()) {
+            try {
+              const st = fs.statSync(abs);
+              const ext = path.extname(d.name).toLowerCase().replace(/^\\./, '');
+              const mime = MIME_MAP['.' + ext] || '';
+              entries.push({ id: 'fs:' + rel, name: d.name, relativePath: rel, folderPath: relDir, size: st.size, lastModified: Math.round(st.mtimeMs || Date.now()), mimeType: mime, category: __nxCategoryForFile(d.name, mime), extension: ext, nativePath: abs, nativeUrl: base ? base + '&path=' + encodeURIComponent(abs) : '' });
+            } catch {}
+          }
+        }
+      };
+      walk(cleanRoot, '');
+      return { rootDir: cleanRoot, rootName: path.basename(cleanRoot) || cleanRoot, entries, folders: Array.from(folders) };
+    }
+    ipcMain.handle('nexus:scan-native-dir', (_event, payload) => {
+      try {
+        const dir = String(payload?.rootDir || '').trim();
+        if (!dir || dir.includes('\\0')) return null;
+        return __nxScanNativeDirectory(dir);
+      } catch { return null; }
+    });
+    ipcMain.handle('nexus:pick-and-scan-folder', async () => {
+      try {
+        const res = await dialog.showOpenDialog(mainWindow || undefined, { title: 'Select Music & Media Folder', properties: ['openDirectory'] });
+        if (res.canceled || !res.filePaths || !res.filePaths[0]) return { canceled: true };
+        return __nxScanNativeDirectory(res.filePaths[0]) || { error: 'Could not read folder' };
+      } catch (err) { return { error: err && err.message ? err.message : 'Folder picker failed' }; }
     });
 
     ipcMain.handle('nexus:save-text-file', async (_event, payload) => {

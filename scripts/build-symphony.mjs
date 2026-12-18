@@ -2681,6 +2681,73 @@ async function main() {
     html = html.replace(orig, patch);
   }
 
+  // 63. Fix PC playback requiring manual "Reconnect" — persist native PC folder paths in Electron, auto-scan on boot, refresh local URLs, and auto-reconnect on song click in desktop browsers
+  for (const [label, orig, patch] of [
+    [
+      'c9 attach Electron nativePath & infer rootDir',
+      'async function c9(e){let t=[],n=new Set;async function r(e,i){for await(let a of e.values()){if(a.name.startsWith(`.`))continue;let o=i?`${i}/${a.name}`:a.name;if(a.kind===`directory`)n.add(o),await r(a,o);else if(a.kind===`file`)try{let n=a,r=await n.getFile(),s=$7(r.name);t.push({id:`fs:${o}`,name:r.name,relativePath:o,folderPath:i,size:r.size,lastModified:r.lastModified,mimeType:r.type,category:e9(r.name,r.type),extension:s,handle:n,parentHandle:e,file:r})}catch{}}}return await r(e,``),t.sort((e,t)=>{let n=N7(e.folderPath,t.folderPath);return n===0?M7(e.name,t.name):n}),{entries:t,folders:Array.from(n).sort(N7)}}',
+      'function __nxGetPcRootDir(){try{return localStorage.getItem(`nexus_pc_root_dir_v1`)||``}catch{return``}}function __nxSetPcRootDir(d){try{d?localStorage.setItem(`nexus_pc_root_dir_v1`,String(d)):localStorage.removeItem(`nexus_pc_root_dir_v1`)}catch{}}function __nxInferPcRootDir(list){try{for(let x of(list||[])){if(!x||!x.nativePath||!x.relativePath)continue;let abs=String(x.nativePath),rel=String(x.relativePath),sep=abs.includes(`\\\\`)?`\\\\`:`/`,normRel=rel.replace(/\\//g,sep);if(abs.length>normRel.length&&abs.toLowerCase().endsWith(normRel.toLowerCase())){let base=abs.slice(0,abs.length-normRel.length).replace(/[\\\\/]+$/,``);if(base)return base}}}catch{}return``}function __nxRefreshDesktopEntries(list){let desk=typeof window<`u`&&window.__NEXUS_DESKTOP__;if(!desk||!desk.resolveNativeUrl)return list;return(list||[]).map(x=>{if(!x||!x.nativePath)return x;let u=desk.resolveNativeUrl(x.nativePath);return u&&u!==x.nativeUrl?{...x,nativeUrl:u}:x})}async function c9(e){let t=[],n=new Set,desk=typeof window<`u`&&window.__NEXUS_DESKTOP__&&window.__NEXUS_DESKTOP__.getLocalMediaUrlForFile?window.__NEXUS_DESKTOP__:null;async function r(e,i){for await(let a of e.values()){if(a.name.startsWith(`.`))continue;let o=i?`${i}/${a.name}`:a.name;if(a.kind===`directory`)n.add(o),await r(a,o);else if(a.kind===`file`)try{let n=a,r=await n.getFile(),s=$7(r.name),dk=desk?desk.getLocalMediaUrlForFile(r):null;t.push({id:`fs:${o}`,name:r.name,relativePath:o,folderPath:i,size:r.size,lastModified:r.lastModified,mimeType:r.type,category:e9(r.name,r.type),extension:s,handle:n,parentHandle:e,file:r,...(dk&&dk.nativePath?{nativePath:dk.nativePath}:{}),...(dk&&dk.nativeUrl?{nativeUrl:dk.nativeUrl}:{})})}catch{}}}await r(e,``);if(desk){let inferred=__nxInferPcRootDir(t);inferred&&__nxSetPcRootDir(inferred)}return t.sort((e,t)=>{let n=N7(e.folderPath,t.folderPath);return n===0?M7(e.name,t.name):n}),{entries:t,folders:Array.from(n).sort(N7)}}',
+    ],
+    [
+      'boot refresh desktop URLs & auto-scan native PC dir',
+      'let C=((v==null?void 0:v.entries)||[]).filter(e=>__nxIncVid()?!e.filesManagerOnly:e.category!==`video`),w=(v==null?void 0:v.folders)||[];if(C.length>0){let e=n(C,[]),t=Array.from(new Set(w)).sort(N7);h(e),_(t),(v==null?void 0:v.source)===`native`&&et(!0),T(!1)}',
+      'let C=__nxRefreshDesktopEntries(((v==null?void 0:v.entries)||[]).filter(e=>__nxIncVid()?!e.filesManagerOnly:e.category!==`video`)),w=(v==null?void 0:v.folders)||[],__pcSnapOk=!x9()&&!!(window.__NEXUS_DESKTOP__)&&C.some(e=>e.category===`audio`&&e.nativeUrl);if(C.length>0){let e=n(C,[]),t=Array.from(new Set(w)).sort(N7);h(e),_(t),(v==null?void 0:v.source)===`native`&&et(!0),__pcSnapOk&&x(!1),T(!1)}',
+    ],
+    [
+      'boot skip reconnect nag when Electron native PC folder works',
+      'if(!I&&g){y(g);try{if((await o9(g,`readwrite`)===`granted`?`granted`:await o9(g,`read`))===`granted`){let t=await c9(g);if(!e){let e=t.entries.filter(e=>__nxIncVid()?!e.filesManagerOnly:e.category!==`video`),r=n(e,P),i=Array.from(new Set([...t.folders,...F])).sort(N7);h(e=>e.map(e=>`${e.id}:${e.size}:${e.lastModified}`).join(`|`)===r.map(e=>`${e.id}:${e.size}:${e.lastModified}`).join(`|`)?e:r),_(i),x(!1),k5(e,t.folders,`fs`,g.name)}}else x(!0)}catch{x(!0)}}',
+      'if(!I&&!x9()&&window.__NEXUS_DESKTOP__&&window.__NEXUS_DESKTOP__.scanNativeDir){let __rd=__nxGetPcRootDir()||__nxInferPcRootDir(C);if(__rd){__nxSetPcRootDir(__rd);try{let __sc=await window.__NEXUS_DESKTOP__.scanNativeDir(__rd);if(!e&&__sc&&Array.isArray(__sc.entries)&&__sc.entries.length>0){let __fe=__nxRefreshDesktopEntries(__sc.entries.filter(z=>__nxIncVid()?!z.filesManagerOnly:z.category!==`video`)),__m=n(__fe,P),__fl=Array.from(new Set([...(__sc.folders||[]),...F])).sort(N7);h(__m),_(__fl),et(!0),x(!1),I=!0,k5(__fe,__sc.folders||[],`fs`,__sc.rootName||`PC Folder`)}}catch{}}}if(!I&&g){y(g);try{if((await o9(g,`readwrite`)===`granted`?`granted`:await o9(g,`read`))===`granted`){let t=await c9(g);if(!e){let e=t.entries.filter(e=>__nxIncVid()?!e.filesManagerOnly:e.category!==`video`),r=n(e,P),i=Array.from(new Set([...t.folders,...F])).sort(N7);h(e=>e.map(e=>`${e.id}:${e.size}:${e.lastModified}`).join(`|`)===r.map(e=>`${e.id}:${e.size}:${e.lastModified}`).join(`|`)?e:r),_(i),x(!1),k5(e,t.folders,`fs`,g.name)}}else{__pcSnapOk?x(!1):x(!0)}}catch{__pcSnapOk?x(!1):x(!0)}}',
+    ],
+    [
+      '$n rescan Electron native PC folder without handle',
+      'else if(t){Dn.current=!0,C(!0);try{let e=await c9(t)',
+      'else if(!t&&!x9()&&window.__NEXUS_DESKTOP__&&window.__NEXUS_DESKTOP__.scanNativeDir&&__nxGetPcRootDir()){Dn.current=!0,C(!0);try{let __sc=await window.__NEXUS_DESKTOP__.scanNativeDir(__nxGetPcRootDir());if(__sc&&Array.isArray(__sc.entries)){let __fe=__nxRefreshDesktopEntries(__sc.entries.filter(z=>__nxIncVid()?!z.filesManagerOnly:z.category!==`video`)),__nonFs=Sn.current.filter(z=>!z.id.startsWith(`fs:`)),__d=__nonFs.length>0?[...__fe,...__nonFs]:__fe;h(__d),_(Array.from(new Set([...(__sc.folders||[]),...__nonFs.map(z=>z.folderPath).filter(Boolean)])).sort(N7)),x(!1),et(!0),k5(__fe,__sc.folders||[],`fs`,__sc.rootName||`PC Folder`)}}catch{}finally{Dn.current=!1,C(!1)}}else if(t){Dn.current=!0,C(!0);try{let e=await c9(t)',
+    ],
+    [
+      'er use native folder picker on Electron PC',
+      '}else if(v&&await s9(v,!0)){await $n(v);let e=Sn.current.filter(e=>e.category===`audio`).length;U(`Scanned ${e} song${e===1?``:`s`} in internal folder order`)}else{if(`showDirectoryPicker`in window)try{let e=await window.showDirectoryPicker({id:`reckoning-all-things-root`,mode:`readwrite`,startIn:`music`});y(e),await C5(e),D(e=>{let t={...e,musicAndAudio:!0,photosAndVideos:!0,allFilesAccess:!0,realTimeSyncEnabled:!0};return D5(t),t}),await $n(e);let t=Sn.current.filter(e=>e.category===`audio`).length;U(`Scanned "${e.name}": ${t} song${t===1?``:`s`} in folder order`);return}catch(e){if((e==null?void 0:e.name)===`AbortError`)return}e?e():k(!0)}',
+      '}else if(!x9()&&window.__NEXUS_DESKTOP__&&window.__NEXUS_DESKTOP__.pickAndScanFolder){C(!0);try{let __sc=await window.__NEXUS_DESKTOP__.pickAndScanFolder();if(__sc&&__sc.canceled)return;if(__sc&&__sc.rootDir&&Array.isArray(__sc.entries)){__nxSetPcRootDir(__sc.rootDir),y(null),await C5(null),x(!1),et(!0);let __fe=__nxRefreshDesktopEntries(__sc.entries.filter(z=>__nxIncVid()?!z.filesManagerOnly:z.category!==`video`)),__nonFs=Sn.current.filter(z=>!z.id.startsWith(`fs:`)),__d=__nonFs.length>0?[...__fe,...__nonFs]:__fe;h(__d),_(Array.from(new Set([...(__sc.folders||[]),...__nonFs.map(z=>z.folderPath).filter(Boolean)])).sort(N7)),k5(__fe,__sc.folders||[],`fs`,__sc.rootName||`PC Folder`),D(p=>{let nx={...p,musicAndAudio:!0,photosAndVideos:!0,allFilesAccess:!0,realTimeSyncEnabled:!0};return D5(nx),nx});let __ac=__d.filter(z=>z.category===`audio`).length;U(`Connected "${__sc.rootName}": ${__ac} song${__ac===1?``:`s`} (auto-ready on every launch)`);return}}catch{}finally{C(!1)}}else if(v&&await s9(v,!0)){await $n(v);let e=Sn.current.filter(e=>e.category===`audio`).length;U(`Scanned ${e} song${e===1?``:`s`} in internal folder order`)}else{if(`showDirectoryPicker`in window)try{let e=await window.showDirectoryPicker({id:`reckoning-all-things-root`,mode:`readwrite`,startIn:`music`});y(e),await C5(e),D(e=>{let t={...e,musicAndAudio:!0,photosAndVideos:!0,allFilesAccess:!0,realTimeSyncEnabled:!0};return D5(t),t}),await $n(e);let t=Sn.current.filter(e=>e.category===`audio`).length;U(`Scanned "${e.name}": ${t} song${t===1?``:`s`} in folder order`);return}catch(e){if((e==null?void 0:e.name)===`AbortError`)return}e?e():k(!0)}',
+    ],
+    [
+      'rr rescan native PC dir when no handle',
+      '}}else if(v){await $n(v)}}catch{}finally{C(!1)}',
+      '}}else if(v||(!x9()&&window.__NEXUS_DESKTOP__&&__nxGetPcRootDir())){await $n(v)}}catch{}finally{C(!1)}',
+    ],
+    [
+      'xr auto-reconnect on song click & refresh live nativeUrl',
+      '}else if(a.nativeUrl)d=a.nativeUrl;else if(a.file)f=a.file,d=URL.createObjectURL(a.file);else{if(f=await m9(a),I.current!==o)return;if(!f){B(!1),U(`Unable to read audio file.`);return}d=URL.createObjectURL(f)}}',
+      '}else if(a.nativePath&&!x9()&&window.__NEXUS_DESKTOP__&&window.__NEXUS_DESKTOP__.resolveNativeUrl){d=window.__NEXUS_DESKTOP__.resolveNativeUrl(a.nativePath)||a.nativeUrl||``}else if(a.nativeUrl)d=a.nativeUrl;else if(a.file)f=a.file,d=URL.createObjectURL(a.file);else{f=await m9(a);if(I.current!==o)return;if(!f&&a.id.startsWith(`fs:`)&&window.__NEXUS_RECONNECT_AND_SCAN__){let __rc=await window.__NEXUS_RECONNECT_AND_SCAN__(e);if(I.current!==o)return;if(__rc){if(__rc.nativeUrl)d=__rc.nativeUrl;else if(__rc.file)f=__rc.file;else f=await m9(__rc)}}if(!d&&!f){B(!1),U(window.__NEXUS_PC_DIR_HANDLE__?`Click Reconnect to grant folder access, then play.`:`Unable to read audio file.`);return}if(!d&&f)d=URL.createObjectURL(f)}}',
+    ],
+    [
+      'xr also auto-reconnect ffmpeg/uC decode path when missing file',
+      'try{p=await wC(a,{signal:t.signal})}catch(e){',
+      'try{let __decEntry=a;if(!__decEntry.nativeUrl&&!__decEntry.file&&!__decEntry.handle&&__decEntry.id.startsWith(`fs:`)&&window.__NEXUS_RECONNECT_AND_SCAN__){let __rc=await window.__NEXUS_RECONNECT_AND_SCAN__(e);__rc&&(__decEntry=__rc)}p=await wC(__decEntry,{signal:t.signal})}catch(e){',
+    ],
+    [
+      'expose __NEXUS_RECONNECT_AND_SCAN__ next to nr',
+      'nr=async()=>{v&&await s9(v,!0)&&(await $n(v),U(`Reconnected internal storage`))},',
+      'nr=async()=>{v&&await s9(v,!0)&&(await $n(v),U(`Reconnected internal storage`))},__nxRcRef=(window.__NEXUS_PC_DIR_HANDLE__=v||null,window.__NEXUS_RECONNECT_AND_SCAN__=async(__tid)=>{let __dir=window.__NEXUS_PC_DIR_HANDLE__||v;if(!__dir)return null;try{if(await s9(__dir,!0)){let __sc=await c9(__dir),__fe=__sc.entries.filter(z=>__nxIncVid()?!z.filesManagerOnly:z.category!==`video`),__nonFs=Sn.current.filter(z=>!z.id.startsWith(`fs:`)),__d=__nonFs.length>0?[...__fe,...__nonFs]:__fe;h(__d),_(Array.from(new Set([...__sc.folders,...__nonFs.map(z=>z.folderPath).filter(Boolean)])).sort(N7)),x(!1),k5(__fe,__sc.folders,`fs`,__dir.name);return __fe.find(z=>z.id===__tid)||null}}catch{}return null}),',
+    ],
+    [
+      'banner clear messaging on PC web browser',
+      '`Tap to resume real-time access to "`,v.name,`"`',
+      '`Click any song to play & reconnect "`,v.name,`"`',
+    ],
+    [
+      'suppress reconnect banner when Electron has native URLs',
+      'children:[!d&&b&&v&&(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center justify-between gap-3 border-b border-amber-500/30 bg-amber-950/50 px-4 py-2 backdrop-blur-md`,',
+      'children:[!d&&b&&v&&!(window.__NEXUS_DESKTOP__&&Vn.some(z=>z.nativeUrl))&&(0,$.jsxs)(`div`,{className:`flex shrink-0 items-center justify-between gap-3 border-b border-amber-500/30 bg-amber-950/50 px-4 py-2 backdrop-blur-md`,',
+    ],
+    [
+      'suppress sidebar reconnect button when Electron has native URLs',
+      'children:[b&&v&&(0,$.jsxs)(`button`,{type:`button`,onClick:()=>void nr(),',
+      'children:[b&&v&&!(window.__NEXUS_DESKTOP__&&Vn.some(z=>z.nativeUrl))&&(0,$.jsxs)(`button`,{type:`button`,onClick:()=>void nr(),',
+    ],
+  ]) {
+    if (!html.includes(orig)) throw new Error('Missing ' + label + ' hook point');
+    html = html.replace(orig, patch);
+  }
+
   fs.writeFileSync(outputHtmlPath, html, 'utf8');
   console.log(
     `Built ${outputHtmlPath} (${(html.length / 1024 / 1024).toFixed(2)} MB)`,
