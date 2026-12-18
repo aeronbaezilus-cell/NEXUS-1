@@ -286,10 +286,19 @@ const MIME_MAP = {
   '.pdf': 'application/pdf',
   '.mp3': 'audio/mpeg',
   '.m4a': 'audio/mp4',
+  '.m4b': 'audio/mp4',
+  '.aac': 'audio/aac',
   '.flac': 'audio/flac',
   '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
   '.opus': 'audio/opus',
+  '.wma': 'audio/x-ms-wma',
+  '.weba': 'audio/webm',
+  '.aiff': 'audio/aiff',
+  '.aif': 'audio/aiff',
+  '.mka': 'audio/x-matroska',
+  '.amr': 'audio/amr',
+  '.3gp': 'audio/3gpp',
   '.mp4': 'video/mp4',
   '.mkv': 'video/x-matroska',
   '.webm': 'video/webm',
@@ -379,7 +388,12 @@ function serveFileWithRange(req, res, filePath, cacheControl) {
         res.end();
         return;
       }
-      fs.createReadStream(filePath, { start, end }).pipe(res);
+      const rs = fs.createReadStream(filePath, { start, end });
+      rs.on('error', () => {
+        if (!res.headersSent) res.writeHead(500);
+        res.end();
+      });
+      rs.pipe(res);
       return;
     }
   }
@@ -389,7 +403,12 @@ function serveFileWithRange(req, res, filePath, cacheControl) {
     res.end();
     return;
   }
-  fs.createReadStream(filePath).pipe(res);
+  const rs = fs.createReadStream(filePath);
+  rs.on('error', () => {
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
+  });
+  rs.pipe(res);
 }
 
 function listenOnFixedPort(srv, port) {

@@ -3078,7 +3078,12 @@ export function initNexusQuickHub(): void {
           });
         } else if (
           mime.startsWith('audio/') ||
-          ['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'opus', 'mka'].includes(ext)
+          [
+            'mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'opus', 'mka',
+            'wma', 'alac', 'aiff', 'aif', 'aifc', 'amr', 'ac3', 'eac3',
+            'ec3', 'dts', 'wv', 'ape', 'tta', 'weba', 'm4b', 'caf',
+            'mpc', 'mid', 'midi',
+          ].includes(ext)
         ) {
           pendingAudioMatch = { id: `local:${f.name}:${f.size}`, name: f.name, size: f.size };
         }

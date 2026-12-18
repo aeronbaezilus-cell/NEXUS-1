@@ -2183,17 +2183,53 @@ async function main() {
     [
       'DE fo stable ref (prevent timeupdate re-rendering all SongRows)',
       'wa=(0,L.useRef)(xa);(0,L.useEffect)(()=>{wa.current!==xa&&(wa.current=xa,Ca.setPickedIds([]))},[xa,Ca.setPickedIds]);',
-      'wa=(0,L.useRef)(xa);wa._nxPlay=A;(0,L.useEffect)(()=>{wa.current!==xa&&(wa.current=xa,Ca.setPickedIds([]))},[xa,Ca.setPickedIds]);',
+      'wa=(0,L.useRef)(xa);wa._nxPlay=A;wa._nxToggle=oe;wa._nxIsPlaying=d;(0,L.useEffect)(()=>{wa.current!==xa&&(wa.current=xa,Ca.setPickedIds([]))},[xa,Ca.setPickedIds]);',
     ],
     [
-      'DE fo use stable wa._nxPlay ref',
+      'DE fo use stable wa._nxPlay ref and resume when active track is paused',
       'fo=(0,L.useCallback)((e,t,n)=>{Ca.suppressNextClickRef.current||(Ca.pickMode?Ca.togglePicked(e):t?(Xn(!0),qn(!0)):A(e,n))},[A,Ca.pickMode,Ca.togglePicked,Ca.suppressNextClickRef])',
-      'fo=(0,L.useCallback)((e,t,n)=>{Ca.suppressNextClickRef.current||(Ca.pickMode?Ca.togglePicked(e):t?(Xn(!0),qn(!0)):wa._nxPlay&&wa._nxPlay(e,n))},[Ca.pickMode,Ca.togglePicked,Ca.suppressNextClickRef])',
+      'fo=(0,L.useCallback)((e,t,n)=>{Ca.suppressNextClickRef.current||(Ca.pickMode?Ca.togglePicked(e):t?(wa._nxIsPlaying?(Xn(!0),qn(!0)):wa._nxToggle?wa._nxToggle():wa._nxPlay&&wa._nxPlay(e,n)):wa._nxPlay&&wa._nxPlay(e,n))},[Ca.pickMode,Ca.togglePicked,Ca.suppressNextClickRef])',
+    ],
+    [
+      'DE Audiobook row tap resume when active track is paused',
+      'onClick:()=>{Ca.suppressNextClickRef.current||(Ca.pickMode?Ca.togglePicked(e.id):r?(Xn(!0),qn(!0)):A(e.id,Hi))}',
+      'onClick:()=>{Ca.suppressNextClickRef.current||(Ca.pickMode?Ca.togglePicked(e.id):r?(d?(Xn(!0),qn(!0)):oe?oe():A(e.id,Hi)):A(e.id,Hi))}',
     ],
     [
       'xr immediate track highlight on tap',
       't&&t.length>0?ae(t):ie.includes(e)||ae(t=>[...t,e]);let c=$7(a.name),',
       't&&t.length>0?ae(t):ie.includes(e)||ae(t=>[...t,e]);oe(e);let c=$7(a.name),',
+    ],
+    // 59. PC & Desktop Audio Playback Reliability (vr unmute, xr/pr NotAllowedError handling, Pr recovery, vD live dimension sync)
+    [
+      'vD live nexus-pc-mode-change and storage sync',
+      'let e=()=>{r(window.innerWidth||1280)};return e(),window.addEventListener(`resize`,e,{passive:!0}),window.addEventListener(`orientationchange`,e,{passive:!0}),()=>{window.removeEventListener(`resize`,e),window.removeEventListener(`orientationchange`,e)}',
+      'let e=()=>{r(window.innerWidth||1280)},n=()=>{t(_D())};return e(),window.addEventListener(`resize`,e,{passive:!0}),window.addEventListener(`orientationchange`,e,{passive:!0}),window.addEventListener(`nexus-pc-mode-change`,n),window.addEventListener(`storage`,n),()=>{window.removeEventListener(`resize`,e),window.removeEventListener(`orientationchange`,e),window.removeEventListener(`nexus-pc-mode-change`,n),window.removeEventListener(`storage`,n)}',
+    ],
+    [
+      'vr ensure audio element is unmuted when volume > 0',
+      'let r=hr(),i=e!=null&&e.skipFadeIn||!we.current.fadeInEnabled?0:we.current.fadeInMs,a=n?Math.min(r,t.volume):i>0&&r>0?0:r;t.volume=a,await t.play(),i>0&&r>a?_r(a,r,i):t.volume=r',
+      'let r=hr(),i=e!=null&&e.skipFadeIn||!we.current.fadeInEnabled?0:we.current.fadeInMs,a=n?Math.min(r,t.volume):i>0&&r>0?0:r;r>0&&t.muted&&(t.muted=!1),t.volume=a,await t.play(),i>0&&r>a?_r(a,r,i):t.volume=r',
+    ],
+    [
+      'xr m9 missing file state reset',
+      'if(f=await m9(a),I.current!==o)return;if(!f){U(`Unable to read audio file.`);return}',
+      'if(f=await m9(a),I.current!==o)return;if(!f){B(!1),U(`Unable to read audio file.`);return}',
+    ],
+    [
+      'xr NotAllowedError & playback catch guard (do not fall back to FFmpeg WASM on autoplay block)',
+      'try{if(await vr({skipFadeIn:!!(n!=null&&n.gaplessAdvance)}),I.current!==o)return;qe.current!==null&&h.readyState>=1&&(h.currentTime=qe.current,V(qe.current),qe.current=null),B(!0)}catch(t){if(I.current!==o)return;if(!(t instanceof DOMException&&t.name===`AbortError`)&&!u&&!R.current.has(e)){pr(e);return}B(!1)}',
+      'try{if(await vr({skipFadeIn:!!(n!=null&&n.gaplessAdvance)}),I.current!==o)return;qe.current!==null&&h.readyState>=1&&(h.currentTime=qe.current,V(qe.current),qe.current=null),B(!0)}catch(t){if(I.current!==o)return;if(t instanceof DOMException&&t.name===`NotAllowedError`){B(!1),U(`Click Play to start audio`);return}if(!(t instanceof DOMException&&t.name===`AbortError`)&&!u&&!R.current.has(e)){pr(e);return}B(!1)}',
+    ],
+    [
+      'pr NotAllowedError retryable handling',
+      '}catch(e){if(window.clearTimeout(a),i.signal.aborted||e instanceof DOMException&&e.name===`AbortError`)return;I.current===r&&(B(!1),U(e instanceof Error?e.message:`Unable to play this audio format.`))}',
+      '}catch(t){if(window.clearTimeout(a),i.signal.aborted||t instanceof DOMException&&t.name===`AbortError`)return;if(t instanceof DOMException&&t.name===`NotAllowedError`){R.current.delete(e),I.current===r&&(B(!1),U(`Click Play to start audio`));return}I.current===r&&(B(!1),U(t instanceof Error?t.message:`Unable to play this audio format.`))}',
+    ],
+    [
+      'Pr togglePlayPause resilient recovery on error or blocked play',
+      'let Pr=()=>{let e=P.current;if(!e||!z){let e=Vn.filter(e=>{var t;return!((t=We.current[e.id])!=null&&t.isAudiobook)}),t=e[0]||Vn[0];if(t){let n=(e.length>0?e:Vn).map(e=>e.id);xr(t.id,n)}}else e.getAttribute(`src`)?e.paused||Ae.current?vr():yr():xr(z)}',
+      'let Pr=()=>{let e=P.current;if(!e||!z){let e=Vn.filter(e=>{var t;return!((t=We.current[e.id])!=null&&t.isAudiobook)}),t=e[0]||Vn[0];if(t){let n=(e.length>0?e:Vn).map(e=>e.id);xr(t.id,n)}}else e.getAttribute(`src`)&&!e.error?e.paused||Ae.current?vr().catch(err=>{if(err instanceof DOMException&&err.name===`NotAllowedError`){B(!1),U(`Click Play to start audio`);return}if(!(err instanceof DOMException&&err.name===`AbortError`)&&Cn.current)xr(Cn.current)}):yr():xr(z)}',
     ],
   ]) {
     if (!html.includes(orig)) throw new Error('Missing ' + label + ' hook point');
