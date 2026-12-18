@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -249,6 +250,59 @@ async function startServer() {
     res.status(501).json({
       error: 'AI universe backdrop generation requires configuring an image-capable server key.',
     });
+  });
+
+  const stagedBackups = new Map<string, { fileName: string; buf: Buffer; mimeType: string; expiresAt: number }>();
+  const pruneStagedBackups = () => {
+    const now = Date.now();
+    for (const [k, v] of stagedBackups.entries()) {
+      if (v.expiresAt <= now) stagedBackups.delete(k);
+    }
+    while (stagedBackups.size > 8) {
+      const first = stagedBackups.keys().next().value;
+      if (!first) break;
+      stagedBackups.delete(first);
+    }
+  };
+
+  app.post('/api/backup/stage', express.json({ limit: '24mb' }), (req, res) => {
+    try {
+      pruneStagedBackups();
+      const rawName = String(req.body?.fileName || 'nexus-1-backup.json').trim();
+      const safeName = path.basename(rawName).replace(/[^a-zA-Z0-9._-]/g, '_') || 'nexus-1-backup.json';
+      const content = typeof req.body?.content === 'string' ? req.body.content : '';
+      const rawMime = String(req.body?.mimeType || 'application/json').toLowerCase();
+      const mimeType = rawMime.startsWith('text/html') ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8';
+      if (!content) {
+        res.status(400).json({ error: 'Empty backup payload' });
+        return;
+      }
+      const token = crypto.randomBytes(16).toString('hex');
+      stagedBackups.set(token, {
+        fileName: safeName,
+        buf: Buffer.from(content, 'utf8'),
+        mimeType,
+        expiresAt: Date.now() + 5 * 60 * 1000,
+      });
+      res.json({ ok: true, token, url: `/api/backup/download/${token}`, fileName: safeName });
+    } catch {
+      res.status(500).json({ error: 'Could not stage backup file' });
+    }
+  });
+
+  app.get('/api/backup/download/:token', (req, res) => {
+    pruneStagedBackups();
+    const token = String(req.params.token || '').trim();
+    const item = stagedBackups.get(token);
+    if (!item) {
+      res.status(404).send('Backup export expired. Please click Export Library Backup again.');
+      return;
+    }
+    res.setHeader('Content-Type', item.mimeType);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', `attachment; filename="${item.fileName}"`);
+    res.setHeader('Content-Length', String(item.buf.length));
+    res.send(item.buf);
   });
 
   app.get('/api/download-html', (req, res) => {

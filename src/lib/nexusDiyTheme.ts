@@ -968,7 +968,7 @@ export function openDiyThemeModal(opts?: {
   }> = [
     { key: 'hudRows', title: 'Song Cover Rings', sub: 'Octagon art & scan row' },
     { key: 'hudTabs', title: 'Header & Tabs HUD', sub: 'PCB traces & brackets' },
-    { key: 'hudConsole', title: 'Player & Seekbar HUD', sub: 'Diamond bar & console' },
+    { key: 'hudConsole', title: 'Player & Seekbar HUD', sub: 'Audio & video HUD frame' },
     { key: 'hudSettings', title: 'Chamfer Settings', sub: 'Angled cards & tiles' },
   ];
 

@@ -1798,6 +1798,9 @@ public class InternalStoragePlugin extends Plugin {
             ContentResolver cr = getContext().getContentResolver();
             cr.notifyChange(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, null);
             cr.notifyChange(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, null);
+            cr.notifyChange(MediaStore.Audio.Artists.EXTERNAL_CONTENT_URI, null);
+            cr.notifyChange(MediaStore.Audio.Genres.EXTERNAL_CONTENT_URI, null);
+            cr.notifyChange(Uri.parse("content://media/external/audio/albumart"), null);
             cr.notifyChange(MediaStore.Files.getContentUri("external"), null);
         } catch (Throwable ignored) {}
         return anyOk.get();
@@ -2099,40 +2102,147 @@ public class InternalStoragePlugin extends Plugin {
 
     @PluginMethod
     public void saveTextFileToDownloads(PluginCall call) {
-        String fileName = call.getString("fileName", "backup.json");
-        String content = call.getString("content", "");
-        String mimeType = call.getString("mimeType", "application/json");
-        JSObject res = new JSObject();
-        try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                ContentValues cv = new ContentValues();
-                cv.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
-                cv.put(MediaStore.Downloads.MIME_TYPE, mimeType);
-                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                if (uri != null) {
-                    try (OutputStream os = getContext().getContentResolver().openOutputStream(uri)) {
-                        if (os != null) os.write(content.getBytes(StandardCharsets.UTF_8));
-                    }
-                    res.put("saved", true);
-                    res.put("location", "Downloads/" + fileName);
-                    call.resolve(res);
-                    return;
-                }
+        final String rawName = call.getString("fileName", "nexus-1-backup.json");
+        final String cleanName = (rawName == null || rawName.trim().isEmpty())
+            ? "nexus-1-backup.json"
+            : new File(rawName.trim()).getName();
+        final String content = call.getString("content", "");
+        final String sessionId = call.getString("sessionId", "");
+        final String mimeType = call.getString("mimeType", "application/json");
+        final File chunkTmp;
+        if (sessionId != null && !sessionId.isEmpty()) {
+            synchronized (WRITE_SESSIONS) {
+                chunkTmp = WRITE_SESSIONS.remove(sessionId);
             }
-            File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-            if (dl != null && (dl.exists() || dl.mkdirs())) {
-                File out = new File(dl, fileName);
-                try (FileOutputStream fos = new FileOutputStream(out)) {
-                    fos.write(content.getBytes(StandardCharsets.UTF_8));
+        } else {
+            chunkTmp = null;
+        }
+        META_EXEC.execute(() -> {
+            JSObject res = new JSObject();
+            String lastErr = "";
+            byte[] payloadBytes = null;
+            try {
+                if (chunkTmp != null && chunkTmp.exists()) {
+                    try (FileInputStream fis = new FileInputStream(chunkTmp);
+                         ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                        byte[] buf = new byte[32768];
+                        int n;
+                        while ((n = fis.read(buf)) > 0) bos.write(buf, 0, n);
+                        payloadBytes = bos.toByteArray();
+                    } finally {
+                        chunkTmp.delete();
+                    }
+                } else if (content != null) {
+                    payloadBytes = content.getBytes(StandardCharsets.UTF_8);
                 }
-                res.put("saved", true);
-                res.put("location", out.getAbsolutePath());
+            } catch (Throwable readErr) {
+                lastErr = readErr.getMessage() != null ? readErr.getMessage() : "Failed to prepare backup data";
+            }
+            if (payloadBytes == null || payloadBytes.length == 0) {
+                res.put("saved", false);
+                res.put("error", lastErr.isEmpty() ? "Empty backup data" : lastErr);
                 call.resolve(res);
                 return;
             }
-        } catch (Throwable ignored) {}
-        res.put("saved", false);
+            if (Build.VERSION.SDK_INT >= 29) {
+                String stamp = new java.text.SimpleDateFormat("HHmmss", Locale.US).format(new Date());
+                int dot = cleanName.lastIndexOf('.');
+                String altName = dot > 0 ? cleanName.substring(0, dot) + "-" + stamp + cleanName.substring(dot) : (cleanName + "-" + stamp);
+                String[] names = new String[] { cleanName, altName };
+                String[] mimes = new String[] {
+                    mimeType != null && !mimeType.isEmpty() ? mimeType : "application/json",
+                    "application/octet-stream",
+                    "text/plain"
+                };
+                ContentResolver cr = getContext().getContentResolver();
+                for (String candName : names) {
+                    for (String candMime : mimes) {
+                        try {
+                            ContentValues cv = new ContentValues();
+                            cv.put(MediaStore.Downloads.DISPLAY_NAME, candName);
+                            cv.put(MediaStore.Downloads.MIME_TYPE, candMime);
+                            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                            Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                            if (uri != null) {
+                                try (OutputStream os = cr.openOutputStream(uri, "wt")) {
+                                    if (os != null) {
+                                        os.write(payloadBytes);
+                                        os.flush();
+                                    }
+                                }
+                                res.put("saved", true);
+                                res.put("location", "Downloads/" + candName);
+                                call.resolve(res);
+                                return;
+                            }
+                        } catch (Throwable msErr) {
+                            if (msErr.getMessage() != null) lastErr = msErr.getMessage();
+                        }
+                    }
+                }
+            }
+            File[] dirCandidates = new File[] {
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+                getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            };
+            for (File dir : dirCandidates) {
+                if (dir == null) continue;
+                try {
+                    if (dir.exists() || dir.mkdirs()) {
+                        File out = new File(dir, cleanName);
+                        try (FileOutputStream fos = new FileOutputStream(out)) {
+                            fos.write(payloadBytes);
+                            fos.flush();
+                        }
+                        if (out.exists() && out.length() > 0) {
+                            res.put("saved", true);
+                            res.put("location", out.getAbsolutePath());
+                            call.resolve(res);
+                            return;
+                        }
+                    }
+                } catch (Throwable dirErr) {
+                    if (dirErr.getMessage() != null) lastErr = dirErr.getMessage();
+                }
+            }
+            res.put("saved", false);
+            res.put("error", lastErr.isEmpty() ? "Storage permission denied" : lastErr);
+            call.resolve(res);
+        });
+    }
+
+    @PluginMethod
+    public void shareTextFile(PluginCall call) {
+        final String rawName = call.getString("fileName", "nexus-1-backup.json");
+        final String cleanName = (rawName == null || rawName.trim().isEmpty())
+            ? "nexus-1-backup.json"
+            : new File(rawName.trim()).getName();
+        final String content = call.getString("content", "");
+        final String mimeType = call.getString("mimeType", "application/json");
+        JSObject res = new JSObject();
+        try {
+            File dir = new File(getContext().getCacheDir(), "backups");
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, cleanName);
+            try (FileOutputStream fos = new FileOutputStream(out)) {
+                fos.write((content != null ? content : "").getBytes(StandardCharsets.UTF_8));
+                fos.flush();
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", out);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(mimeType != null && !mimeType.isEmpty() ? mimeType : "application/json");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_SUBJECT, cleanName);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            Intent chooser = Intent.createChooser(send, "Export NEXUS #1 Backup");
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(chooser);
+            res.put("shared", true);
+        } catch (Throwable err) {
+            res.put("shared", false);
+            res.put("error", err.getMessage() != null ? err.getMessage() : "Share failed");
+        }
         call.resolve(res);
     }
 
@@ -2198,6 +2308,8 @@ public class InternalStoragePlugin extends Plugin {
         final String tagTitle = call.getString("title", null);
         final String tagArtist = call.getString("artist", null);
         final String tagAlbum = call.getString("album", null);
+        final String tagGenre = call.getString("genre", null);
+        final Integer tagYear = call.hasOption("year") ? call.getInt("year", 0) : null;
         final File tmp;
         synchronized (WRITE_SESSIONS) {
             tmp = WRITE_SESSIONS.remove(id);
@@ -2281,7 +2393,10 @@ public class InternalStoragePlugin extends Plugin {
                                     method = "mediastore-" + mode;
                                 }
                             } catch (Throwable msErr) {
-                                if (errorMsg.isEmpty() && msErr.getMessage() != null) {
+                                String cn = msErr.getClass().getSimpleName();
+                                if (cn.contains("RecoverableSecurityException")) {
+                                    errorMsg = "Android denied modifying this audio file without All Files Access.";
+                                } else if (errorMsg.isEmpty() && msErr.getMessage() != null) {
                                     errorMsg = msErr.getMessage();
                                 }
                             }
@@ -2289,16 +2404,53 @@ public class InternalStoragePlugin extends Plugin {
                     }
                 }
 
-                // Preserve original file timestamp BEFORE & AFTER MediaStore metadata refresh
+                // Force Android MediaStore & album-art thumbnail cache to re-read embedded cover art and tags, THEN preserve original file date
                 boolean rescanned = false;
                 if (written) {
-                    if (keepMs > 0L) {
-                        try { dest.setLastModified(keepMs); } catch (Throwable ignored) {}
+                    final long scanBumpMs = System.currentTimeMillis();
+                    final ContentResolver cr = getContext().getContentResolver();
+                    final Uri audioUri = findMediaStoreUriForPath(dest.getAbsolutePath());
+
+                    // Step 1: Invalidate cached MediaStore album art thumbnail so other apps show the new cover immediately
+                    if (audioUri != null) {
+                        try (Cursor ac = cr.query(
+                            audioUri,
+                            new String[] { MediaStore.Audio.Media.ALBUM_ID },
+                            null,
+                            null,
+                            null
+                        )) {
+                            if (ac != null && ac.moveToFirst()) {
+                                long albumId = ac.getLong(0);
+                                if (albumId > 0L) {
+                                    Uri artUri = Uri.parse("content://media/external/audio/albumart/" + albumId);
+                                    try { cr.delete(artUri, null, null); } catch (Throwable ignored) {}
+                                    try { cr.notifyChange(artUri, null); } catch (Throwable ignored) {}
+                                }
+                            }
+                        } catch (Throwable ignored) {}
                     }
 
+                    // Step 2: Briefly bump mtime so MediaScannerConnection always re-parses ID3/FLAC/MP4 tags & APIC cover art
+                    try { dest.setLastModified(scanBumpMs); } catch (Throwable ignored) {}
+                    if (audioUri != null) {
+                        try {
+                            ContentValues pre = new ContentValues();
+                            pre.put(MediaStore.MediaColumns.SIZE, dest.length());
+                            pre.put(MediaStore.MediaColumns.DATE_MODIFIED, scanBumpMs / 1000L);
+                            cr.update(audioUri, pre, null, null);
+                        } catch (Throwable ignored) {}
+                    }
+
+                    rescanned = triggerMediaScanSync(
+                        new String[] { dest.getAbsolutePath() },
+                        new String[] { guessMime(dest.getName(), null) }
+                    );
+
+                    // Step 3: Push edited tags cleanly into MediaStore.Audio.Media (in case scanner deferred them)
                     try {
-                        Uri audioUri = findMediaStoreUriForPath(dest.getAbsolutePath());
-                        if (audioUri != null) {
+                        Uri refreshedUri = findMediaStoreUriForPath(dest.getAbsolutePath());
+                        if (refreshedUri != null) {
                             ContentValues cv = new ContentValues();
                             cv.put(MediaStore.MediaColumns.SIZE, dest.length());
                             if (keepMs > 0L) {
@@ -2313,15 +2465,17 @@ public class InternalStoragePlugin extends Plugin {
                             if (tagAlbum != null && !tagAlbum.trim().isEmpty()) {
                                 cv.put(MediaStore.Audio.Media.ALBUM, tagAlbum.trim());
                             }
-                            getContext().getContentResolver().update(audioUri, cv, null, null);
+                            if (tagYear != null && tagYear >= 1900 && tagYear <= 2099) {
+                                cv.put(MediaStore.Audio.Media.YEAR, tagYear);
+                            }
+                            if (Build.VERSION.SDK_INT >= 30 && tagGenre != null && !tagGenre.trim().isEmpty()) {
+                                cv.put(MediaStore.Audio.Media.GENRE, tagGenre.trim());
+                            }
+                            cr.update(refreshedUri, cv, null, null);
                         }
                     } catch (Throwable ignored) {}
 
-                    rescanned = triggerMediaScanSync(
-                        new String[] { dest.getAbsolutePath() },
-                        new String[] { guessMime(dest.getName(), null) }
-                    );
-
+                    // Step 4: Restore original file date on disk & MediaStore.Files
                     if (keepMs > 0L) {
                         try { dest.setLastModified(keepMs); } catch (Throwable ignored) {}
                         try {
@@ -2329,7 +2483,7 @@ public class InternalStoragePlugin extends Plugin {
                             ContentValues dv = new ContentValues();
                             dv.put(MediaStore.MediaColumns.DATE_MODIFIED, keepMs / 1000L);
                             dv.put(MediaStore.MediaColumns.SIZE, dest.length());
-                            getContext().getContentResolver().update(
+                            cr.update(
                                 filesUri,
                                 dv,
                                 MediaStore.MediaColumns.DATA + "=?",
@@ -2337,6 +2491,16 @@ public class InternalStoragePlugin extends Plugin {
                             );
                         } catch (Throwable ignored) {}
                     }
+
+                    // Step 5: Notify albums/artists/genres/albumart observers
+                    try {
+                        cr.notifyChange(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, null);
+                        cr.notifyChange(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, null);
+                        cr.notifyChange(MediaStore.Audio.Artists.EXTERNAL_CONTENT_URI, null);
+                        cr.notifyChange(MediaStore.Audio.Genres.EXTERNAL_CONTENT_URI, null);
+                        cr.notifyChange(Uri.parse("content://media/external/audio/albumart"), null);
+                    } catch (Throwable ignored) {}
+
                     res.put("size", dest.length());
                     res.put("lastModified", keepMs > 0L ? keepMs : dest.lastModified());
                 }

@@ -146,6 +146,8 @@ export interface HubAppSnapshot {
   getVideoFile?: (entry: HubFileEntry) => Promise<File | Blob | null>;
   injectAndOpenEntry?: (entry: HubFileEntry) => void;
   onExportStandaloneHtml?: () => void;
+  onExportBackup?: () => void;
+  onImportBackupFile?: (file: File) => void;
   openFolderPicker?: () => void;
   addAllVideos?: () => void;
   showToast: (msg: string) => void;
@@ -3186,5 +3188,19 @@ export function initNexusQuickHub(): void {
     clearMediaProgress,
     hydrateTrackMetaMap,
     formatResumeTimestamp,
+    triggerExportBackup: () => appState?.onExportBackup?.(),
+    triggerImportBackup: (file: File) => appState?.onImportBackupFile?.(file),
+    refreshAfterBackupRestore: () => {
+      initLineTheme();
+      initLetterTheme();
+      initDiyTheme();
+      refreshAllUI();
+      try {
+        window.dispatchEvent(new CustomEvent('nexus:video-favs-updated'));
+        window.dispatchEvent(new CustomEvent('nexus-pc-mode-change'));
+      } catch {
+        // ignore
+      }
+    },
   };
 }

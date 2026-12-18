@@ -228,6 +228,8 @@ contextBridge.exposeInMainWorld('__NEXUS_DESKTOP__', {
     ipcRenderer.invoke('nexus:create-native-folder', { targetDir }),
   revealInFolder: (absolutePath) =>
     ipcRenderer.invoke('nexus:reveal-in-folder', { absolutePath }),
+  saveTextFile: (defaultName, content, mimeType) =>
+    ipcRenderer.invoke('nexus:save-text-file', { defaultName, content, mimeType }),
 });
 `,
     'utf8',
@@ -236,7 +238,7 @@ contextBridge.exposeInMainWorld('__NEXUS_DESKTOP__', {
   fs.writeFileSync(
     path.join(appDir, 'electron-main.cjs'),
     `'use strict';
-const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
@@ -669,6 +671,28 @@ if (!gotLock) {
         const abs = String(payload?.absolutePath || '').trim();
         if (abs && fs.existsSync(abs)) shell.showItemInFolder(abs);
       } catch {}
+    });
+
+    ipcMain.handle('nexus:save-text-file', async (_event, payload) => {
+      try {
+        const cleanName = path.basename(String(payload?.defaultName || 'nexus-1-backup.json').trim()).replace(/[\\/:*?"<>|]/g, '_') || 'nexus-1-backup.json';
+        const content = typeof payload?.content === 'string' ? payload.content : '';
+        const isHtml = cleanName.toLowerCase().endsWith('.html') || String(payload?.mimeType || '').includes('html');
+        const res = await dialog.showSaveDialog(mainWindow || undefined, {
+          title: isHtml ? 'Save NEXUS #1 Standalone HTML' : 'Export NEXUS #1 Library Backup',
+          defaultPath: path.join(app.getPath('downloads'), cleanName),
+          filters: isHtml
+            ? [{ name: 'HTML App', extensions: ['html', 'htm'] }]
+            : [{ name: 'NEXUS Backup JSON', extensions: ['json'] }, { name: 'All Files', extensions: ['*'] }],
+        });
+        if (res.canceled || !res.filePath) {
+          return { saved: false, canceled: true };
+        }
+        fs.writeFileSync(res.filePath, content, 'utf8');
+        return { saved: true, filePath: res.filePath };
+      } catch (err) {
+        return { saved: false, error: err && err.message ? err.message : 'Save failed' };
+      }
     });
 
     mainWindow = new BrowserWindow({
